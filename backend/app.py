@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 
 import click
-from flask import Flask, g, jsonify
+from flask import Flask, g, jsonify, render_template
 from flask_cors import CORS
 from pydantic import ValidationError
 from sqlalchemy import delete, select
@@ -49,6 +49,10 @@ def create_app(config=None):
         CORS(app, resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}},
              allow_headers=["Content-Type", "Authorization"], supports_credentials=False)
     app.register_blueprint(api)
+
+    @app.get("/")
+    def dashboard():
+        return render_template("index.html", demo_mode=app.config["DEMO_MODE"])
 
     def error_response(message, status, code, details=None):
         if "db" in g:
@@ -101,6 +105,12 @@ def create_app(config=None):
     def headers(response):
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'self'; style-src 'self'; "
+            "img-src 'self' data:; connect-src 'self'; object-src 'none'; "
+            "base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+        )
+        response.headers["Referrer-Policy"] = "same-origin"
         return response
 
     @app.cli.command("init-db")

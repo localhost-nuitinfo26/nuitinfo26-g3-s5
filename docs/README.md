@@ -13,6 +13,7 @@ La documentation du backend est centralisée dans ce dossier. Les commandes s’
 7. Examiner [le MPD](MPD.md) et [le schéma SQL](schema.sql) pour le stockage SQLite, les index et les contraintes.
 8. Lire [l’architecture et les traitements](architecture.md) pour les responsabilités des modules et les transitions.
 9. Suivre [l’exploitation et la validation](exploitation.md) pour le déploiement, les rappels, les sauvegardes et les tests.
+10. Utiliser [le guide de l’interface](interface.md) pour les parcours visuels et [le dossier d’accessibilité](accessibilite.md) pour les contrôles, preuves et validations manuelles.
 
 ## Sources de vérité
 
@@ -22,4 +23,4 @@ Le MCD décrit le domaine ; le MLD et le MPD décrivent l’implémentation actu
 
 ## Limites du périmètre
 
-Le compte et l’archivage de messagerie sont locaux à l’application. Les notifications sont stockées en base ; aucun e-mail ni changement dans un annuaire externe n’est effectué. Le backend ne fournit pas de frontend. Les opérations de production et les migrations futures demandent les préparatifs décrits dans le guide d’exploitation.
+Le compte et l’archivage de messagerie sont locaux à l’application. Les notifications sont stockées en base ; aucun e-mail ni changement dans un annuaire externe n’est effectué. L’interface web est servie par Flask à la racine `/`. Les opérations de production et les migrations futures demandent les préparatifs décrits dans le guide d’exploitation.
