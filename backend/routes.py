@@ -8,7 +8,7 @@ import secrets
 from .auth import authenticated, hash_token, login
 from .errors import DomainError
 from .models import AuditLog, AuthSession, Notification, Role, Status, User, utcnow
-from .schemas import Comment, DemoActor, EmployeeData, HardwareCheck, Login, Offboarding, Pagination, Payload
+from .schemas import Comment, DemoActor, EmployeeData, HardwareCheck, Login, Offboarding, Pagination, Payload, Rejection
 from .workflow_engine import WorkflowEngine
 
 
@@ -48,12 +48,12 @@ def visible(user):
 
 def pending_actions(user):
     actions = {
-        Status.PENDING_IT_CHECK: [(Role.IT, "hardware-check")],
-        Status.ON_HOLD_HARDWARE: [(Role.IT, "resolve-hardware")],
-        Status.ACCOUNT_PROVISIONED: [(Role.IT, "activate")],
+        Status.PENDING_IT_CHECK: [(Role.IT, "hardware-check"), (Role.IT, "reject")],
+        Status.ON_HOLD_HARDWARE: [(Role.IT, "resolve-hardware"), (Role.IT, "reject")],
+        Status.ACCOUNT_PROVISIONED: [(Role.IT, "activate"), (Role.IT, "reject")],
         Status.ACTIVE: [(Role.HR, "offboard")],
     }.get(user.status, []) if user.role == Role.EMPLOYEE else []
-    if user.status in {Status.MAILBOX_MONITORING, Status.REMINDER_SENT}:
+    if user.status == Status.REMINDER_SENT:
         if not user.it_closure_confirmed:
             actions.append((Role.IT, "confirm-closure"))
         if not user.manager_closure_confirmed:
@@ -202,6 +202,13 @@ def resolve(user_id):
     return save(engine().resolve_hardware_hold(g.actor.id, user_id, body(Comment).comment))
 
 
+@api.post("/workflow/<int:user_id>/reject")
+@authenticated
+def reject(user_id):
+    data = body(Rejection)
+    return save(engine().reject_onboarding(g.actor.id, user_id, data.reason))
+
+
 @api.post("/workflow/<int:user_id>/activate")
 @authenticated
 def activate(user_id):
@@ -213,7 +220,19 @@ def activate(user_id):
 @authenticated
 def offboard(user_id):
     data = body(Offboarding)
-    return save(engine().initiate_offboarding(g.actor.id, user_id, data.departure_date, data.retention_days))
+    return save(engine().initiate_offboarding(g.actor.id, user_id, data))
+
+
+@api.post("/workflow/<int:user_id>/simulate-departure")
+@authenticated
+def simulate_departure(user_id):
+    if not current_app.config["DEMO_MODE"]:
+        raise DomainError("Demo endpoint is disabled", 403, "demo_disabled")
+    body(Payload)
+    workflow = engine()
+    changed = workflow.process_scheduled_offboardings(user_id, g.actor.id)
+    g.db.commit()
+    return {"triggered": bool(changed), "user": serialize(workflow.user(user_id))}
 
 
 @api.post("/workflow/<int:user_id>/simulate-reminder")
