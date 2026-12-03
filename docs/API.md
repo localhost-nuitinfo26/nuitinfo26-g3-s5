@@ -1,0 +1,111 @@
+# Contrat de l’API IAM
+
+Pour une première utilisation, suivre ces étapes :
+
+1. [Démarrer le serveur et vérifier sa santé](backend.md).
+2. Ouvrir une session avec `POST /api/auth/login`.
+3. Réutiliser le jeton dans `Authorization: Bearer <jeton>` pour chaque requête protégée.
+4. Exécuter [le tutoriel complet](tutoriel-api.md), puis utiliser les tableaux ci-dessous comme référence.
+5. Terminer la session avec `POST /api/auth/logout`.
+
+Préfixe : `/api`. Les requêtes et réponses utilisent JSON. Toutes les routes, sauf `/health` et `/auth/login`, exigent `Authorization: Bearer <jeton>`. Les sessions expirent après huit heures, ne se renouvellent pas automatiquement et sont révoquées au départ ou lors d’une réinitialisation du mot de passe.
+
+Les propriétés inconnues dans les corps JSON sont refusées. Les endpoints sans données acceptent `{}` ou un corps vide. Aucune route ne permet à un client de choisir son rôle, son état ou l’identité de l’acteur.
+
+## Authentification
+
+| Méthode | Route | Corps | Résultat |
+| --- | --- | --- | --- |
+| GET | `/health` | Aucun | État du service et type de backend de messagerie |
+| POST | `/auth/login` | `email`, `password` | `access_token`, `token_type`, `expires_at`, `user_id` |
+| GET | `/auth/me` | Aucun | Profil de l’utilisateur connecté |
+| POST | `/auth/logout` | `{}` | Révocation du jeton courant |
+
+## Utilisateurs et notifications
+
+| Méthode | Route | Paramètres et autorisation |
+| --- | --- | --- |
+| GET | `/users` | Filtres `role`, `status`, `manager_id` ; pagination `limit` (1–200, défaut 100), `offset` (défaut 0) |
+| GET | `/users/<id>/timeline` | Profil, audit chronologique et actions restantes |
+| GET | `/notifications/<user_id>` | Destinataire uniquement ; `unread=true` filtre les non-lues ; `limit`, `offset` |
+| PATCH | `/notifications/<notif_id>/read` | Destinataire uniquement ; corps `{}` ; opération répétable |
+
+RH et IT peuvent consulter tous les dossiers. Un manager voit son profil et les collaborateurs qui lui sont affectés. Un employé actif voit son propre profil. Les filtres ne peuvent pas étendre ce périmètre.
+
+Les listes sont des tableaux JSON. La timeline a la forme `{"user": {...}, "audit_logs": [...], "pending_actions": [...]}`. Une action restante indique `role`, `action`, `assigned_user_id` (manager, sinon `null`) et `can_execute` pour le lecteur courant.
+
+Le profil contient les champs métier du modèle, `mailbox_archived_at`, `version`, `created_at` et `updated_at`. Les mots de passe et hachages ne sont jamais exposés. Les horodatages retournés sont au format ISO 8601 UTC ; le texte des notifications contient les dates locales du destinataire.
+
+## Transitions
+
+| POST | Rôle | État de départ | Résultat |
+| --- | --- | --- | --- |
+| `/workflow/onboard` | HR | Nouveau dossier | `PENDING_IT_CHECK`, HTTP 201 |
+| `/workflow/<id>/hardware-check` | IT | `PENDING_IT_CHECK` | `ACCOUNT_PROVISIONED` ou `ON_HOLD_HARDWARE` |
+| `/workflow/<id>/resolve-hardware` | IT | `ON_HOLD_HARDWARE` | `ACCOUNT_PROVISIONED` |
+| `/workflow/<id>/activate` | IT | `ACCOUNT_PROVISIONED` | `ACTIVE` |
+| `/workflow/<id>/offboard` | HR | `ACTIVE` | `MAILBOX_MONITORING` |
+| `/workflow/<id>/simulate-reminder` | IT ou HR, démo active | `MAILBOX_MONITORING` | `REMINDER_SENT` |
+| `/workflow/<id>/confirm-closure` | IT ou manager affecté | `MAILBOX_MONITORING`, `REMINDER_SENT` | Confirmation partielle ou `CLOSED` |
+
+Les transitions renvoient le profil mis à jour en HTTP 200, sauf la création en 201. Le rappel forcé renvoie `{"triggered": true, "user": {...}}` ; s’il a déjà été envoyé, `triggered` vaut `false`. Une confirmation déjà donnée ou une clôture déjà terminée renvoie le profil sans nouvel audit.
+
+### Création d’un dossier
+
+```json
+{
+  "full_name": "Sam Exemple",
+  "email": "sam@example.com",
+  "department": "Engineering",
+  "country": "France",
+  "timezone": "Europe/Paris",
+  "preferred_language": "FR",
+  "manager_id": 4,
+  "start_date": "2026-12-10T09:00:00+01:00"
+}
+```
+
+`full_name`, `email`, `manager_id` et `start_date` sont obligatoires. Le manager doit être actif. `timezone` vaut `UTC` par défaut, `preferred_language` vaut `EN` ; `department` et `country` sont facultatifs. L’adresse e-mail est normalisée en minuscules et unique.
+
+### Contrôle du matériel
+
+```json
+{"is_available": false, "comment": "Ordinateur en attente de livraison"}
+```
+
+`is_available` est un booléen JSON strict. `comment` est facultatif, limité à 2 000 caractères. La résolution du blocage accepte seulement `{"comment": "Matériel reçu"}`.
+
+### Départ
+
+```json
+{"departure_date": "2027-01-15T17:00:00+01:00", "retention_days": 30}
+```
+
+`departure_date` est obligatoire et ne doit pas précéder `start_date`. `retention_days` est un entier entre 0 et 3 650, par défaut 30. La date de fin est calculée en jours de 24 heures à partir de l’instant de départ. **L’accès est révoqué immédiatement à l’appel**, sans attendre une date de départ future.
+
+## Erreurs
+
+```json
+{
+  "error": {
+    "code": "invalid_transition",
+    "message": "Action is not allowed in state ACTIVE"
+  }
+}
+```
+
+| Code HTTP | Signification |
+| --- | --- |
+| 400 | JSON invalide, champ refusé, données incohérentes, doublon ou transition interdite |
+| 401 | Jeton absent, invalide ou expiré ; identifiants invalides à la connexion |
+| 403 | Rôle ou périmètre insuffisant, compte désactivé, mode démo désactivé |
+| 404 | Ressource absente |
+| 409 | Mise à jour concurrente : recharger le dossier et réessayer |
+| 413 | Corps supérieur à 64 Kio |
+| 429 | Limite des tentatives de connexion atteinte ; `Retry-After: 900` |
+| 500 | Erreur interne masquée |
+| 503 | Base temporairement indisponible |
+
+Les erreurs de validation peuvent ajouter `details`, un tableau de champs et messages. Les valeurs soumises, notamment les mots de passe, ne sont pas recopiées dans ces erreurs.
+
+Les propriétés des réponses sont détaillées dans [le dictionnaire des données](dictionnaire-donnees.md). Retour au [sommaire](README.md).

@@ -1,0 +1,213 @@
+from datetime import datetime
+from enum import Enum
+
+from flask import Blueprint, current_app, g, jsonify, request
+from sqlalchemy import select
+
+from .auth import authenticated, login
+from .errors import DomainError
+from .models import AuditLog, Notification, Role, Status, User
+from .schemas import Comment, EmployeeData, HardwareCheck, Login, Offboarding, Pagination, Payload
+from .workflow_engine import WorkflowEngine
+
+
+api = Blueprint("api", __name__, url_prefix="/api")
+
+
+def serialize(row):
+    result = {}
+    for column in row.__table__.columns:
+        if column.name in {"password_hash", "token_hash"}:
+            continue
+        value = getattr(row, column.name)
+        result[column.name] = value.isoformat() if isinstance(value, datetime) else value.value if isinstance(value, Enum) else value
+    return result
+
+
+def body(schema):
+    if not request.data:
+        return schema.model_validate({})
+    if not request.is_json:
+        raise DomainError("Content-Type must be application/json")
+    return schema.model_validate(request.get_json())
+
+
+def engine():
+    return WorkflowEngine(g.db)
+
+
+def visible(user):
+    actor = g.actor
+    if actor.role in {Role.HR, Role.IT} or actor.id == user.id:
+        return
+    if actor.role == Role.MANAGER and user.manager_id == actor.id:
+        return
+    raise DomainError("Access to this user is not permitted", 403, "forbidden")
+
+
+def pending_actions(user):
+    actions = {
+        Status.PENDING_IT_CHECK: [(Role.IT, "hardware-check")],
+        Status.ON_HOLD_HARDWARE: [(Role.IT, "resolve-hardware")],
+        Status.ACCOUNT_PROVISIONED: [(Role.IT, "activate")],
+        Status.ACTIVE: [(Role.HR, "offboard")],
+    }.get(user.status, []) if user.role == Role.EMPLOYEE else []
+    if user.status in {Status.MAILBOX_MONITORING, Status.REMINDER_SENT}:
+        if not user.it_closure_confirmed:
+            actions.append((Role.IT, "confirm-closure"))
+        if not user.manager_closure_confirmed:
+            actions.append((Role.MANAGER, "confirm-closure"))
+    return [{"role": role.value, "action": action,
+             "assigned_user_id": user.manager_id if role == Role.MANAGER else None,
+             "can_execute": g.actor.role == role and (role != Role.MANAGER or g.actor.id == user.manager_id)}
+            for role, action in actions]
+
+
+def save(user, status=200):
+    g.db.commit()
+    return jsonify(serialize(user)), status
+
+
+@api.get("/health")
+def health():
+    g.db.execute(select(1))
+    return {"status": "ok", "mailbox_backend": "local"}
+
+
+@api.post("/auth/login")
+def login_route():
+    data = body(Login)
+    return login(data.email, data.password)
+
+
+@api.post("/auth/logout")
+@authenticated
+def logout():
+    body(Payload)
+    g.db.delete(g.auth_session)
+    g.db.commit()
+    return {"message": "Logged out"}
+
+
+@api.get("/auth/me")
+@authenticated
+def me():
+    return serialize(g.actor)
+
+
+@api.get("/users")
+@authenticated
+def users():
+    allowed = {"role", "status", "manager_id", "limit", "offset"}
+    if set(request.args) - allowed:
+        raise DomainError("Unknown query parameter")
+    page = Pagination.model_validate({k: request.args[k] for k in ("limit", "offset") if k in request.args})
+    query = select(User)
+    if g.actor.role == Role.MANAGER:
+        query = query.where((User.manager_id == g.actor.id) | (User.id == g.actor.id))
+    elif g.actor.role == Role.EMPLOYEE:
+        query = query.where(User.id == g.actor.id)
+    try:
+        if "role" in request.args:
+            query = query.where(User.role == Role(request.args["role"]))
+        if "status" in request.args:
+            query = query.where(User.status == Status(request.args["status"]))
+        if "manager_id" in request.args:
+            manager_id = int(request.args["manager_id"])
+            if manager_id <= 0:
+                raise ValueError()
+            query = query.where(User.manager_id == manager_id)
+    except ValueError:
+        raise DomainError("Invalid role, status or manager_id filter") from None
+    return jsonify([serialize(u) for u in g.db.scalars(query.order_by(User.id).limit(page.limit).offset(page.offset))])
+
+
+@api.get("/users/<int:user_id>/timeline")
+@authenticated
+def timeline(user_id):
+    user = engine().user(user_id)
+    visible(user)
+    history = g.db.scalars(select(AuditLog).where(AuditLog.target_user_id == user.id).order_by(AuditLog.timestamp, AuditLog.id))
+    return {"user": serialize(user), "audit_logs": [serialize(a) for a in history], "pending_actions": pending_actions(user)}
+
+
+@api.post("/workflow/onboard")
+@authenticated
+def onboard():
+    return save(engine().create_onboarding_request(g.actor.id, body(EmployeeData).model_dump()), 201)
+
+
+@api.post("/workflow/<int:user_id>/hardware-check")
+@authenticated
+def hardware(user_id):
+    data = body(HardwareCheck)
+    return save(engine().process_it_hardware_check(g.actor.id, user_id, data.is_available, data.comment))
+
+
+@api.post("/workflow/<int:user_id>/resolve-hardware")
+@authenticated
+def resolve(user_id):
+    return save(engine().resolve_hardware_hold(g.actor.id, user_id, body(Comment).comment))
+
+
+@api.post("/workflow/<int:user_id>/activate")
+@authenticated
+def activate(user_id):
+    body(Payload)
+    return save(engine().finalize_account_and_notify_manager(g.actor.id, user_id))
+
+
+@api.post("/workflow/<int:user_id>/offboard")
+@authenticated
+def offboard(user_id):
+    data = body(Offboarding)
+    return save(engine().initiate_offboarding(g.actor.id, user_id, data.departure_date, data.retention_days))
+
+
+@api.post("/workflow/<int:user_id>/simulate-reminder")
+@authenticated
+def simulate(user_id):
+    if not current_app.config["DEMO_MODE"]:
+        raise DomainError("Demo endpoint is disabled", 403, "demo_disabled")
+    body(Payload)
+    workflow = engine()
+    changed = workflow.trigger_closure_reminders(user_id, g.actor.id)
+    g.db.commit()
+    return {"triggered": bool(changed), "user": serialize(workflow.user(user_id))}
+
+
+@api.post("/workflow/<int:user_id>/confirm-closure")
+@authenticated
+def confirm(user_id):
+    body(Payload)
+    return save(engine().confirm_closure(g.actor.id, user_id))
+
+
+@api.get("/notifications/<int:user_id>")
+@authenticated
+def inbox(user_id):
+    if g.actor.id != user_id:
+        raise DomainError("Only the recipient may read notifications", 403, "forbidden")
+    if set(request.args) - {"limit", "offset", "unread"}:
+        raise DomainError("Unknown query parameter")
+    page = Pagination.model_validate({k: request.args[k] for k in ("limit", "offset") if k in request.args})
+    query = select(Notification).where(Notification.recipient_id == user_id)
+    if "unread" in request.args:
+        if request.args["unread"] not in {"true", "false"}:
+            raise DomainError("unread must be true or false")
+        if request.args["unread"] == "true":
+            query = query.where(Notification.is_read.is_(False))
+    return jsonify([serialize(n) for n in g.db.scalars(query.order_by(Notification.id.desc()).limit(page.limit).offset(page.offset))])
+
+
+@api.patch("/notifications/<int:notif_id>/read")
+@authenticated
+def read_notification(notif_id):
+    body(Payload)
+    notification = g.db.get(Notification, notif_id)
+    if notification is None:
+        raise DomainError("Notification not found", 404, "not_found")
+    if notification.recipient_id != g.actor.id:
+        raise DomainError("Only the recipient may update this notification", 403, "forbidden")
+    notification.is_read = True
+    return save(notification)
