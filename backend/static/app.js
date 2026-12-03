@@ -477,6 +477,12 @@ $('#dialog-content').addEventListener('change',event => {
 $('#filter-form').addEventListener('submit',event => event.preventDefault());
 let filterTimer;
 $('#filter-form').addEventListener('input',() => { renderCases(); clearTimeout(filterTimer); filterTimer = setTimeout(() => announce($('#result-count').textContent), 350); });
+$('#global-search-form').addEventListener('submit',event => event.preventDefault());
+$('#global-search').addEventListener('input',event => {
+  $('#search').value = event.target.value;
+  if (view !== 'dashboard') showView('dashboard');
+  renderCases();
+});
 
 function help(accessibility = false) {
   openDialog(t(accessibility ? 'accessibility':'helpTitle'), `${accessibility ? '' : `<ol class="guide-list"><li>${t('helpHR')}</li><li>${t('helpIT')}</li><li>${t('helpManager')}</li></ol><h3>${t('signin')}</h3><p>${t('helpSignin')}</p>`}<h3>${t('keyboardTitle')}</h3><p>${t('keyboardText')}</p><p>${t('accessibilityText')}</p><p class="notice info">${t('auditNote')}</p><p>${t('localMailbox')}</p>`);
