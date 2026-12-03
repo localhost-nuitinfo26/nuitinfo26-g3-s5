@@ -8,7 +8,7 @@ Pour une première utilisation, suivre ces étapes :
 4. Exécuter [le tutoriel complet](tutoriel-api.md), puis utiliser les tableaux ci-dessous comme référence.
 5. Terminer la session avec `POST /api/auth/logout`.
 
-Préfixe : `/api`. Les requêtes et réponses utilisent JSON. Toutes les routes, sauf `/health` et `/auth/login`, exigent `Authorization: Bearer <jeton>`. Les sessions expirent après huit heures, ne se renouvellent pas automatiquement et sont révoquées au départ ou lors d’une réinitialisation du mot de passe.
+Préfixe : `/api`. Les requêtes et réponses utilisent JSON. Toutes les routes, sauf `/health` et `/auth/login`, exigent `Authorization: Bearer <jeton>`. Les sessions expirent après huit heures et sont révoquées au départ ou lors d’une réinitialisation du mot de passe. Leur prolongation exige une action explicite sur `/auth/refresh` avec une session encore valide.
 
 Les propriétés inconnues dans les corps JSON sont refusées. Les endpoints sans données acceptent `{}` ou un corps vide. Aucune route ne permet à un client de choisir son rôle, son état ou l’identité de l’acteur.
 
@@ -20,6 +20,7 @@ Les propriétés inconnues dans les corps JSON sont refusées. Les endpoints san
 | POST | `/auth/login` | `email`, `password` | `access_token`, `token_type`, `expires_at`, `user_id` |
 | GET | `/auth/me` | Aucun | Profil de l’utilisateur connecté |
 | POST | `/auth/logout` | `{}` | Révocation du jeton courant |
+| POST | `/auth/refresh` | `{}` | Prolonge la session valide de huit heures ; renvoie `expires_at` |
 
 ## Utilisateurs et notifications
 

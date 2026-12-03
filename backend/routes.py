@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import Enum
 
 from flask import Blueprint, current_app, g, jsonify, request
@@ -6,7 +6,7 @@ from sqlalchemy import select
 
 from .auth import authenticated, login
 from .errors import DomainError
-from .models import AuditLog, Notification, Role, Status, User
+from .models import AuditLog, Notification, Role, Status, User, utcnow
 from .schemas import Comment, EmployeeData, HardwareCheck, Login, Offboarding, Pagination, Payload
 from .workflow_engine import WorkflowEngine
 
@@ -93,6 +93,15 @@ def logout():
 @authenticated
 def me():
     return serialize(g.actor)
+
+
+@api.post("/auth/refresh")
+@authenticated
+def refresh_session():
+    body(Payload)
+    g.auth_session.expires_at = utcnow() + timedelta(hours=8)
+    g.db.commit()
+    return {"expires_at": g.auth_session.expires_at.isoformat()}
 
 
 @api.get("/users")

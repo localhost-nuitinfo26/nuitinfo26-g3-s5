@@ -46,7 +46,7 @@ Test-Path instance/demo-credentials.json
 
 Résultat attendu : `status = ok`, `mailbox_backend = local` et deux résultats `True` avec la configuration par défaut. Si un autre répertoire est configuré dans `IAM_INSTANCE_PATH`, y chercher les deux fichiers.
 
-L’API écoute sur `http://127.0.0.1:5000` avec Waitress. `GET /api/health` permet de vérifier sa disponibilité. Aucun frontend n’est inclus.
+L’interface et l’API sont servies par Waitress sur `http://127.0.0.1:5000`. Ouvrir cette adresse dans un navigateur pour utiliser [l’interface](interface.md). `GET /api/health` permet de vérifier la disponibilité de l’API. Aucun build JavaScript ni installation Node n’est nécessaire pour utiliser l’application ; Node sert uniquement aux tests navigateur.
 
 Au premier démarrage, le schéma et huit utilisateurs fictifs sont créés automatiquement dans `instance/iam.db`. Le fichier privé `instance/demo-credentials.json` contient leurs adresses et un mot de passe aléatoire commun à la démonstration. Ce fichier, la base et l’environnement virtuel sont exclus de Git. Le dossier `instance/` doit rester accessible uniquement au compte système qui exploite le service ; sous Windows les permissions dépendent des ACL du dossier parent.
 

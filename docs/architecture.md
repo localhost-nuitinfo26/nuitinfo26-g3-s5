@@ -16,6 +16,13 @@ Ce document complète les modèles de données par le chemin d’une requête et
 | [seed.py](../backend/seed.py) | Jeu initial fictif sur une base démo vide |
 | [errors.py](../backend/errors.py) | Erreurs métier structurées |
 | [tests](../backend/tests/test_workflow.py) | Validation fonctionnelle sur des bases temporaires |
+| [index.html](../backend/templates/index.html) | Structure HTML sémantique et fenêtres natives |
+| [app.js](../backend/static/app.js) | Interface, appels API, formulaires, focus et gestion de session |
+| [i18n.js](../backend/static/i18n.js) | Textes français et anglais de l’interface |
+| [app.css](../backend/static/app.css) | Affichage responsive, contrastes, zoom et préférences |
+| [tests navigateur](../tests/ui/accessibility.spec.cjs) | Parcours, clavier, reflow et contrôles axe-core |
+
+L’interface est servie sur la même origine que l’API. Le jeton reste en mémoire JavaScript, sans localStorage ni cookie. Seules les préférences de langue et d’affichage sont enregistrées localement. Un rechargement complet demande une nouvelle connexion. Une expiration pendant une saisie ouvre une fenêtre de reconnexion sans supprimer le formulaire existant.
 
 ## Étape 2 — Suivre une requête métier
 

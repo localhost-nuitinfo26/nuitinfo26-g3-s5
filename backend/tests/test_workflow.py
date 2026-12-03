@@ -286,6 +286,28 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(user.status, Status.ACTIVE)
             self.assertIsNone(user.departure_date)
 
+    def test_frontend_served_with_local_assets_and_security_headers(self):
+        response = self.client.get('/')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('text/html', response.content_type)
+        self.assertIn('id="main"', response.get_data(as_text=True))
+        self.assertIn("frame-ancestors 'none'", response.headers['Content-Security-Policy'])
+        for path in ['/static/app.css', '/static/app.js', '/static/i18n.js']:
+            self.assertEqual(self.client.get(path).status_code, 200)
+
+    def test_session_extension_requires_auth_and_preserves_revocation(self):
+        self.assertEqual(self.client.post('/api/auth/refresh', json={}).status_code, 401)
+        headers = self.headers('employee3@example.com')
+        with self.sessions() as db:
+            session = db.scalar(select(AuthSession).where(AuthSession.user_id == 7))
+            session.expires_at = utcnow() + timedelta(minutes=2)
+            db.commit()
+        response = self.client.post('/api/auth/refresh', json={}, headers=headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertGreater(datetime.fromisoformat(response.json['expires_at']), utcnow() + timedelta(hours=7))
+        self.post('/workflow/7/offboard', 'hr@example.com', {'departure_date': utcnow().isoformat(), 'retention_days': 30})
+        self.assertEqual(self.client.post('/api/auth/refresh', json={}, headers=headers).status_code, 401)
+
 
 if __name__ == "__main__":
     unittest.main()
