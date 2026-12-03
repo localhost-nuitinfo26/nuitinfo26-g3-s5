@@ -52,6 +52,12 @@ test('login: skip link, labels, errors and keyboard dialog', async ({ page }) =>
   }
   await page.keyboard.press('Escape');
   await expect(help).toBeFocused();
+  await help.click();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByRole('button', { name: 'Fermer' })).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await expect(help).toBeFocused();
 });
 
 test('dashboard, search, preferences, English and reflow', async ({ page }) => {
@@ -76,6 +82,57 @@ test('dashboard, search, preferences, English and reflow', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Keep every journey moving.' })).toBeVisible();
   await scan(page, 'English');
   await page.screenshot({ path: 'test-results/mobile-dashboard.png', fullPage: true });
+});
+
+test('requester sees an IT decision without manually refreshing', async ({ page, request }) => {
+  await page.clock.install();
+  await login(page);
+  await page.locator('#case-list button[data-action="open-case"][data-id="5"]').click();
+  await expect(page.locator('#detail-view .page-heading .badge')).toContainText('En cours — décision IT en attente');
+  const response = await request.post('/api/workflow/5/hardware-check', {
+    headers: { Authorization: `Bearer ${sessions.it.access_token}` },
+    data: { is_available: true, comment: 'Equipment confirmed for the start date' }
+  });
+  expect(response.ok()).toBeTruthy();
+  await page.clock.fastForward(30000);
+  await expect(page.locator('#detail-view .page-heading .badge')).toContainText('Approuvé — prêt à activer');
+  await expect(page.locator('#live-status')).toContainText('Mise à jour du dossier');
+});
+
+test('IT rejection requires a reason and is visible in the requester timeline', async ({ browser }) => {
+  const context = await browser.newContext();
+  const hr = await context.newPage();
+  const name = 'Rejected Accessible';
+  const email = `rejected-${Date.now()}@example.com`;
+  await login(hr);
+  await hr.getByRole('button', { name: 'Nouvelle arrivée' }).click();
+  await hr.getByLabel('Nom complet', { exact: true }).fill(name);
+  await hr.getByRole('dialog').getByLabel('Adresse e-mail', { exact: true }).fill(email);
+  await hr.getByLabel('Manager responsable').selectOption('4');
+  await hr.getByLabel('Date et heure d’arrivée').fill('2027-01-01T09:00');
+  await hr.getByRole('button', { name: 'Créer la demande' }).click();
+  await expect(hr.getByRole('heading', { name })).toBeVisible();
+
+  const it = await context.newPage();
+  await login(it, 'it');
+  await it.getByRole('button', { name: `Ouvrir le dossier : ${name}`, exact: true }).click();
+  await it.getByRole('button', { name: 'Refuser la demande' }).click();
+  await scan(it, 'rejection form');
+  await it.getByRole('button', { name: 'Confirmer l’action' }).click();
+  await expect(it.locator('#f-reason')).toHaveAttribute('aria-invalid', 'true');
+  await scan(it, 'rejection validation');
+  const reason = 'The requested access is outside the approved policy';
+  await it.getByLabel('Motif de la décision').fill(reason);
+  await it.getByLabel('J’ai vérifié le dossier et compris les conséquences.').check();
+  await it.getByRole('button', { name: 'Confirmer l’action' }).click();
+  await expect(it.locator('#detail-view .page-heading .badge')).toContainText('Refusée');
+  await expect(it.locator('#detail-view .timeline')).toContainText(reason);
+
+  await hr.locator('#detail-view [data-action="dashboard"]').click();
+  await hr.locator('#dashboard-view [data-action="refresh"]').click();
+  await hr.getByRole('button', { name: `Ouvrir le dossier : ${name}`, exact: true }).click();
+  await expect(hr.locator('#detail-view .timeline')).toContainText(reason);
+  await context.close();
 });
 
 test('full HR, IT, manager journey with accessible forms and notifications', async ({ browser }) => {
@@ -116,11 +173,17 @@ test('full HR, IT, manager journey with accessible forms and notifications', asy
   await hr.getByRole('button', { name: 'Ouvrir le dossier : Camille Accessible', exact: true }).click();
   await hr.getByRole('button', { name: 'Préparer le départ' }).click();
   await hr.getByLabel('Date et heure de départ').fill('2026-12-03T12:00');
+  await hr.getByLabel('Plan de conservation').selectOption('STANDARD');
+  await hr.getByLabel('Base légale RGPD').selectOption('6(1)(f)');
+  await hr.getByLabel('Finalité de conservation').fill('Clôture administrative et continuité opérationnelle');
   await hr.getByRole('button', { name: 'Confirmer l’action' }).click();
   await expect(hr.getByRole('dialog').locator('[name=acknowledge]')).toHaveAttribute('aria-invalid','true');
   await hr.getByLabel('J’ai vérifié le dossier et compris les conséquences.').check();
   await scan(hr, 'offboarding confirmation');
   await hr.getByRole('button', { name: 'Confirmer l’action' }).click();
+  await expect(hr.locator('#detail-view .page-heading .badge')).toContainText('Départ planifié');
+  await hr.getByRole('button', { name: 'Simuler la prise d’effet du départ (démo)' }).click();
+  await hr.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(hr.locator('#detail-view .page-heading .badge')).toContainText('Suivi messagerie');
   await hr.getByRole('button', { name: 'Simuler le rappel J−3 (démo)' }).click();
   await hr.getByRole('button', { name: 'Enregistrer', exact: true }).click();
@@ -181,6 +244,9 @@ test('demo actor switching, drawer, dark mode and reading spacing', async ({ pag
   await page.getByLabel('Demo actor').selectOption('employee3@example.com');
   await expect(page.locator('html')).toHaveAttribute('lang','fr');
   await expect(page.locator('#case-list > li')).toHaveCount(1);
+  await page.locator('#case-list [data-action="open-case"]').click();
+  await expect(page.getByRole('heading', { name: 'Vos premiers pas' })).toBeVisible();
+  await scan(page,'employee first steps');
   await page.getByLabel('Acteur de démonstration').selectOption('hr@example.com');
   await expect(page.locator('#identity')).toContainText('Camille RH');
   await page.emulateMedia({ colorScheme:'dark', reducedMotion:'reduce' });

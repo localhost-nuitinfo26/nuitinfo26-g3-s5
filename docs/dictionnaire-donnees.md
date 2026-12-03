@@ -24,7 +24,7 @@ Table `users`, classe `User`.
 | `investment_ticket_ref` | VARCHAR(64) | Oui | Aucun | Référence CAPEX unique générée en cas de blocage |
 | `start_date` | DATETIME | Oui | Aucun | Début prévu ; obligatoire à la création via API |
 | `departure_date` | DATETIME | Oui | Aucun | Date de départ donnée au lancement du départ |
-| `mailbox_retention_days` | INTEGER | Non | 30 | Nombre de jours, entre 0 et 3650 inclus |
+| `mailbox_retention_days` | INTEGER | Non | 30 | Durée sélectionnée par l’API parmi 30, 90, 180 ou 365 jours |
 | `mailbox_end_date` | DATETIME | Oui | Aucun | Départ UTC + durée en jours de 24 heures |
 | `it_closure_confirmed` | BOOLEAN | Non | False | Confirmation IT enregistrée |
 | `manager_closure_confirmed` | BOOLEAN | Non | False | Confirmation du manager affecté |
@@ -81,7 +81,7 @@ Table `auth_sessions`, classe `AuthSession`.
 | `user_id` | INTEGER | Non | Aucun | FK vers users.id |
 | `expires_at` | DATETIME | Non | Aucun | Fixé par la connexion à maintenant + 8 heures |
 
-Le jeton brut est renvoyé à la connexion, mais n’est pas stocké en base. La déconnexion supprime la session courante. Le départ et le changement de mot de passe suppriment toutes les sessions de l’utilisateur. Une session expirée est refusée même avant sa suppression physique.
+Le jeton brut est renvoyé à la connexion, mais n’est pas stocké en base. La déconnexion supprime la session courante. À la date effective du départ et lors d’un changement de mot de passe, toutes les sessions de l’utilisateur sont supprimées. Une session expirée est refusée même avant sa suppression physique.
 
 ## 5 — Tentatives de connexion
 
@@ -101,11 +101,11 @@ Une requête de connexion validée et non déjà limitée est enregistrée avant
 | Domaine | Valeurs autorisées |
 | --- | --- |
 | Role | HR, IT, MANAGER, EMPLOYEE |
-| Status | REQUESTED, PENDING_IT_CHECK, ON_HOLD_HARDWARE, ACCOUNT_PROVISIONED, ACTIVE, OFFBOARDING_INITIATED, MAILBOX_MONITORING, REMINDER_SENT, CLOSED |
+| Status | REQUESTED, PENDING_IT_CHECK, ON_HOLD_HARDWARE, ACCOUNT_PROVISIONED, ACTIVE, REJECTED, OFFBOARDING_INITIATED, MAILBOX_MONITORING, REMINDER_SENT, CLOSED |
 | NotificationType | INFO, ACTION_REQUIRED, WARNING_CLOSURE, SUMMARY |
 | preferred_language | FR, EN |
 
-`REQUESTED` est l’état initial avant l’enregistrement de la demande ; `OFFBOARDING_INITIATED` est une étape auditée transitoire, suivie de `MAILBOX_MONITORING` dans la même transaction. `INFO` est autorisé mais le moteur actuel émet surtout les trois autres types de notification.
+`REQUESTED` est l’état initial avant l’enregistrement de la demande. `OFFBOARDING_INITIATED` est conservé jusqu’à la date de départ, puis le job passe le dossier à `MAILBOX_MONITORING`. Le plan, la finalité et la base légale de conservation sont enregistrés dans le commentaire d’audit `OFFBOARDING_SCHEDULED`. `INFO` est autorisé mais le moteur actuel émet surtout les trois autres types de notification.
 
 ## 7 — Retrouver les schémas de validation API
 

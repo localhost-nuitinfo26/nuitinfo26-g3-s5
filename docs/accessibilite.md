@@ -11,7 +11,10 @@ Référence de conception : **WCAG 2.2 niveau AA**. Dernière vérification loca
 | Blocage matériel | État explicite avec symbole pause, ticket CAPEX et action de reprise |
 | Managers internationaux | Interface FR/EN, dates dans le fuseau du compte, notifications localisées |
 | Démonstration au jury | Sélecteur de cinq acteurs fictifs et simulation du rappel J−3 |
-| Responsabilité de la clôture | Deux validations affichées séparément et confirmation avant action |
+| Responsabilité de la clôture | Rappel préalable, deux validations affichées séparément et confirmation avant action |
+| Décision sur l’arrivée | Acceptation, refus motivé, attente IT ou pause matérielle avec historique |
+| Premier accès | Résumé structuré aux parties concernées et checklist visible au collaborateur actif |
+| Départ planifié | Date cible, plan Standard/Long, finalité et fondement enregistrés, rappel avant clôture |
 | Navigation inclusive | Commandes natives, clavier, focus, erreurs associées aux champs et régions d’annonce |
 | Lisibilité adaptable | Thèmes clair/sombre, contraste renforcé, texte 100/115/125 %, espacement et reflow |
 
@@ -66,22 +69,24 @@ Sur Linux, utiliser `npm`/`npx` et `PLAYWRIGHT_CHANNEL=chromium npm run test:ui`
 
 ## Étape 4 — Lire les preuves disponibles
 
-**Résultat du 3 décembre 2026 : 23 tests backend réussis, six scénarios navigateur réussis et aucune violation signalée par les dix-huit scans axe-core.** Le [résumé JSON](verification-accessibilite.json) conserve les écrans, les résultats à examiner, les calculs de contraste et les empreintes des fichiers vérifiés. Les captures montrent [une fiche sur ordinateur](captures/dossier-desktop.png) et [le tableau de bord mobile avec texte agrandi](captures/tableau-mobile.png).
+**Résultat du 3 décembre 2026 : 26 tests backend réussis, huit scénarios navigateur réussis et aucune violation signalée par les vingt et un scans axe-core.** Le [résumé JSON](verification-accessibilite.json) conserve les écrans et les résultats nécessitant une vérification humaine. Les captures illustrent des états antérieurs du prototype ; elles ne servent pas de preuve des nouveaux parcours.
 
-La suite [Playwright](../tests/ui/accessibility.spec.cjs) comporte six scénarios :
+La suite [Playwright](../tests/ui/accessibility.spec.cjs) comporte huit scénarios :
 
 1. Connexion, lien d’évitement, erreurs de saisie et boucle de focus d’une fenêtre.
 2. Recherche, filtres, préférences, version anglaise et absence de débordement à 1280, 768, 375 et 320 pixels.
-3. Cycle réel sur base de test : création RH, blocage matériel, reprise IT, activation, départ, rappel, confirmations IT et manager, lecture des notifications.
-4. Réponse 401 simulée pendant une saisie et reconnexion sans perte du formulaire.
-5. Changement d’acteur côté serveur, tiroir, retour du focus, thème sombre, contraste et espacement renforcés sur mobile.
-6. Ouverture, saisie et annulation d’un formulaire uniquement au clavier.
+3. Mise à jour automatique du détail RH après une décision IT, sans actualisation manuelle.
+4. Refus IT avec motif obligatoire, validation accessible et consultation du motif par les RH.
+5. Cycle réel sur base de test : création RH, blocage matériel, reprise IT, activation, départ planifié, prise d’effet, rappel, confirmations IT et manager, lecture des notifications.
+6. Réponse 401 simulée pendant une saisie et reconnexion sans perte du formulaire.
+7. Changement d’acteur côté serveur, tiroir, retour du focus, thème sombre, contraste et espacement renforcés sur mobile.
+8. Ouverture, saisie et annulation d’un formulaire uniquement au clavier, avec Tab, Maj+Tab, Entrée, Espace et Échap.
 
-Dix-huit scans axe-core sont associés à ces scénarios. Ils ciblent les tags `wcag2a`, `wcag2aa`, `wcag21aa`, `wcag22aa` et `best-practice`. Chaque scan joint un JSON contenant les violations, les résultats nécessitant une vérification humaine (`incomplete`) et le nombre de règles réussies. Le rapport complet `test-results/results.json` conserve ces pièces dans les résultats Playwright ; ce dossier est exclu de Git. Les jetons des comptes de test sont réutilisés pour ne pas saturer volontairement le limiteur de connexions ; le parcours métier appelle la vraie API.
+Vingt et un scans axe-core sont associés aux scénarios. Ils ciblent les tags `wcag2a`, `wcag2aa`, `wcag21aa`, `wcag22aa` et `best-practice`. Chaque scan joint un JSON contenant les violations, les résultats nécessitant une vérification humaine (`incomplete`) et le nombre de règles réussies. Le rapport complet `test-results/results.json` conserve ces pièces dans les résultats Playwright ; ce dossier est exclu de Git. Les jetons des comptes de test sont réutilisés pour ne pas saturer volontairement le limiteur de connexions ; le parcours métier appelle la vraie API.
 
-Les résultats `incomplete` de cette exécution concernent le contraste de symboles décoratifs et de sélecteurs dont le chevron est dessiné en image de fond. Ils ne sont pas assimilés à des critères automatiquement validés. Pour les sélecteurs, les contrastes texte/fond calculés depuis le CSS sont 14,20:1 en clair, 17,64:1 en clair renforcé, 12,99:1 en sombre et 14,33:1 en sombre renforcé. Les bordures de champs atteignent 3,81:1 en clair et 3,76:1 en sombre. Les symboles sont doublés de texte et masqués aux lecteurs d’écran ; les contrôles visuels des états natifs restent dans la procédure humaine.
+Les résultats `incomplete` de cette exécution signalent surtout des contrôles natifs et symboles décoratifs que l’outil ne peut pas mesurer seul ; ils ne sont pas assimilés à des critères automatiquement validés. Les rapports axe ne contiennent aucune violation. Les calculs depuis le CSS donnent pour les textes principaux : texte courant clair 13,08:1, texte secondaire clair 6,24:1, liens clairs 7,69:1, texte courant sombre 15,14:1, texte secondaire sombre 8,29:1 et anneau de focus clair 6,90:1. Les états de badge sont également supérieurs à 7:1. Les sélecteurs atteignent 14,20:1 en clair, 17,64:1 en clair renforcé, 12,99:1 en sombre et 14,33:1 en sombre renforcé. Les bordures de champs atteignent 3,81:1 en clair et 3,76:1 en sombre, au-dessus du seuil 3:1 pour les composants non textuels. Les symboles d’état sont doublés de libellés et masqués aux lecteurs d’écran ; les contrôles natifs restent à vérifier manuellement dans les systèmes cibles.
 
-Les [23 tests backend](../backend/tests/test_workflow.py) incluent les permissions et transitions, le journal non modifiable, la double confirmation concurrente, les dates et fuseaux, les sessions révoquées, la prolongation et l’interdiction du changement d’acteur hors démo. Ils ne constituent pas des tests de lecteurs d’écran.
+Les [26 tests backend](../backend/tests/test_workflow.py) incluent les décisions motivées, la validation des durées et bases légales, le départ à échéance, le rappel préalable, les permissions et transitions, le journal non modifiable, la double confirmation concurrente, les dates et fuseaux, les sessions révoquées, la prolongation et l’interdiction du changement d’acteur hors démo. Ils ne constituent pas des tests de lecteurs d’écran.
 
 ## Étape 5 — Effectuer les validations humaines restantes
 

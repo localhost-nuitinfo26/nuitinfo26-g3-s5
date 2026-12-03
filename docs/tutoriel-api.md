@@ -44,7 +44,7 @@ $employeeId = $employee.id
 $employee | Select-Object id, email, status
 ```
 
-Résultat attendu : `PENDING_IT_CHECK`. L’adresse aléatoire permet de rejouer le tutoriel sans collision. La date d’arrivée passée permet ensuite de simuler un départ aujourd’hui.
+Résultat attendu : `PENDING_IT_CHECK`. L’adresse aléatoire permet de rejouer le tutoriel sans collision.
 
 ## Étape 3 — Déclarer le matériel indisponible avec le compte IT
 
@@ -56,7 +56,7 @@ $employee = Send-Workflow "$employeeId/hardware-check" $itHeaders @{
 $employee | Select-Object status, hardware_available, investment_ticket_ref
 ```
 
-Résultat attendu : `ON_HOLD_HARDWARE`, matériel `False`, référence `CAPEX-...`. Les RH et le manager reçoivent une notification. Une activation à ce stade est refusée.
+Résultat attendu : `ON_HOLD_HARDWARE`, matériel `False`, référence `CAPEX-...`. Les RH et le manager reçoivent une notification et voient le motif dans l’historique. Une activation à ce stade est refusée. L’IT peut aussi refuser la demande avec un motif via `/workflow/<id>/reject`.
 
 ## Étape 4 — Résoudre le blocage puis activer
 
@@ -90,13 +90,25 @@ Résultat attendu : `is_read = True`. Si une base de démonstration contient plu
 
 ```powershell
 $employee = Send-Workflow "$employeeId/offboard" $hrHeaders @{
-    departure_date = [DateTimeOffset]::UtcNow.ToString('o')
+    departure_date = [DateTimeOffset]::UtcNow.AddDays(1).ToString('o')
+    retention_plan = 'STANDARD'
     retention_days = 30
+    retention_legal_basis = '6(1)(f)'
+    retention_purpose = 'Continuité opérationnelle et clôture administrative'
 }
 $employee | Select-Object status, departure_date, mailbox_end_date
 ```
 
-Résultat attendu : `MAILBOX_MONITORING`, avec une fin de suivi à départ + 30 jours. Les sessions employé sont révoquées immédiatement. Si la connexion employé a été testée à l’étape 4, son ancien jeton doit désormais être refusé.
+Résultat attendu : `OFFBOARDING_INITIATED`, avec une fin de suivi à départ + 30 jours. Choisir en production uniquement la base légale validée par le DPO/conseil juridique. L’accès reste possible jusqu’à la date cible.
+
+Dans une démo, appliquer la prise d’effet sans attendre cette date :
+
+```powershell
+$departure = Send-Workflow "$employeeId/simulate-departure" $itHeaders @{}
+$departure.user | Select-Object status
+```
+
+Résultat attendu : `MAILBOX_MONITORING`. Les sessions employé sont alors révoquées ; après cela, son ancien jeton doit être refusé. Hors démo, le job périodique `send-reminders` applique la prise d’effet à la date cible.
 
 ## Étape 7 — Forcer le rappel en démonstration
 
@@ -132,6 +144,6 @@ foreach ($sessionHeaders in @($hrHeaders, $itHeaders, $managerHeaders)) {
 }
 ```
 
-Résultat attendu : dix événements métier, aucune action restante, puis trois confirmations de déconnexion. Le départ comporte deux événements, pour son lancement et le début du suivi. Si le mot de passe a été attribué à l’étape 4, l’audit comporte aussi `PASSWORD_RESET`. Le dossier reste en base pour conserver son historique.
+Résultat attendu : dix événements métier, aucune action restante, puis trois confirmations de déconnexion. Le départ planifié et sa prise d’effet sont audités séparément. Si le mot de passe a été attribué à l’étape 4, l’audit comporte aussi `PASSWORD_RESET`. Le dossier reste en base pour conserver son historique ; aucun fournisseur de messagerie externe n’est supprimé ou modifié.
 
 Suite : [modèles de données](MCD.md) · [Exploitation](exploitation.md) · [Sommaire](README.md).

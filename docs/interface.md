@@ -41,13 +41,15 @@ Les comptes opérateurs ne figurent pas comme dossiers collaborateurs. Les emplo
 3. Renseigner la date et l’heure d’arrivée dans le **fuseau du navigateur indiqué sous le champ**.
 4. Choisir séparément le fuseau du collaborateur et sa langue de notifications.
 5. Créer la demande. En cas d’erreur, les informations déjà saisies restent dans la fenêtre.
-6. Vérifier l’état « Vérification IT » sur la fiche ouverte après enregistrement.
+6. Vérifier l’état « En cours — décision IT en attente » sur la fiche ouverte après enregistrement.
 
 Le champ de date est converti en instant UTC avant l’envoi. Le fuseau du collaborateur ne modifie pas rétroactivement l’heure locale saisie : la distinction est affichée dans le formulaire.
+Le détail actualise périodiquement son état et son historique. L’IT peut accepter, mettre en pause avec motif obligatoire ou refuser avec motif obligatoire ; le demandeur voit la décision et son commentaire dans le journal.
+Après activation, le collaborateur actif retrouve dans son dossier le résumé reçu par notification et une liste de premiers pas. L’IT provisionne le mot de passe séparément ; aucune notification ne contient de secret.
 
 ## Étape 5 — Préparer le matériel avec l’IT
 
-1. Ouvrir un dossier « Vérification IT ».
+1. Ouvrir un dossier « En cours — décision IT en attente ».
 2. Choisir « Vérifier le matériel » puis une réponse explicite.
 3. Si le matériel manque, enregistrer le blocage : la fiche affiche la référence d’investissement et la condition de reprise.
 4. À réception, confirmer le matériel puis activer le compte.
@@ -58,21 +60,21 @@ La disponibilité du matériel et l’activation constituent deux actions distin
 ## Étape 6 — Accompagner le départ
 
 1. Avec les RH, ouvrir un dossier actif puis « Préparer le départ ».
-2. Lire l’avertissement : **l’accès est révoqué immédiatement**, même si la date saisie est future.
-3. Renseigner la date et la durée de suivi, puis cocher la confirmation des conséquences.
-4. Vérifier la date de fin du suivi dans la fiche.
-5. Dans une démo, RH ou IT peuvent simuler le rappel. En exploitation, le job planifié déclenche le rappel à l’approche de l’échéance.
-6. Avec l’IT puis le manager affecté, utiliser « Confirmer ma partie de la clôture ».
+2. Saisir la date cible, choisir Standard (30 jours) ou Long (90, 180 ou 365 jours), puis renseigner la finalité et le fondement RGPD validé par le DPO/conseil juridique.
+3. Vérifier la date cible et la fin de conservation dans la fiche, puis confirmer l’action.
+4. Le compte reste actif jusqu’à la date cible. Le job planifié applique alors le départ et révoque les sessions.
+5. Le job envoie un rappel quand la fin de conservation approche (trois jours ou moins). Dans une démo, RH ou IT peuvent simuler la prise d’effet et le rappel.
+6. Après le rappel, l’IT puis le manager affecté peuvent utiliser « Confirmer ma partie de la clôture ».
 7. Après les deux confirmations, vérifier l’état « Clôturé » et l’historique des deux décisions.
 
-La deuxième confirmation clôture immédiatement, même avant la fin du suivi. L’avertissement l’explique avant validation. L’archivage reste local à cette application ; aucune messagerie externe n’est modifiée.
+La deuxième confirmation clôt le dossier localement. L’application n’intègre pas de messagerie externe et ne supprime aucune boîte réelle ; l’exécution et la preuve de suppression auprès du système source restent à raccorder.
 
 ## Étape 7 — Lire les notifications
 
 1. Ouvrir « Notifications » depuis la navigation, ou la cloche de l’en-tête pour utiliser le tiroir latéral.
 2. Lire le titre, le message et la date ; l’état « Non lue » ou « Lue » est exprimé en texte.
 3. Consulter le dossier correspondant ou marquer le message comme lu.
-4. Le compteur vérifie les nouveaux messages toutes les trente secondes tant que la page est visible et qu’aucune fenêtre n’est ouverte. Il annonce les nouveaux messages sans reconstruire la liste en cours de lecture. Utiliser « Actualiser » ou rouvrir le tiroir pour les consulter.
+4. Le compteur vérifie les nouveaux messages toutes les trente secondes tant que la page est visible et qu’aucune fenêtre n’est ouverte. Les dossiers et le détail consulté sont également actualisés périodiquement ; les changements de statut sont annoncés. Utiliser « Actualiser » pour demander une mise à jour immédiate.
 
 ## Étape 8 — Gérer sa session
 

@@ -1,11 +1,11 @@
 {
   "date": "2026-12-03",
   "browser": "Microsoft Edge / Playwright, Windows",
-  "backend_tests_passed": 23,
+  "backend_tests_passed": 26,
   "browser_tests": {
-    "startTime": "2026-12-03T18:41:07.700Z",
-    "duration": 59836.086,
-    "expected": 6,
+    "startTime": "2026-12-03T20:30:23.399Z",
+    "duration": 59513.65,
+    "expected": 8,
     "skipped": 0,
     "unexpected": 0,
     "flaky": 0
@@ -56,16 +56,7 @@
           "rule": "color-contrast",
           "targets": [
             [
-              ".brand-mark"
-            ],
-            [
               "#actor-switch"
-            ],
-            [
-              "button[data-action=\"dashboard\"] > span[aria-hidden=\"true\"]"
-            ],
-            [
-              "button[data-action=\"notifications\"] > span[aria-hidden=\"true\"]"
             ],
             [
               "#status-filter"
@@ -74,13 +65,22 @@
               ".active > span[aria-hidden=\"true\"]"
             ],
             [
+              ".brand-mark"
+            ],
+            [
               ".case-row:nth-child(2) > .badge > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".case-row:nth-child(4) > .badge > span[aria-hidden=\"true\"]"
             ],
             [
               ".hold > span[aria-hidden=\"true\"]"
             ],
             [
-              ".case-row:nth-child(4) > .badge > span[aria-hidden=\"true\"]"
+              "button[data-action=\"dashboard\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "button[data-action=\"notifications\"] > span[aria-hidden=\"true\"]"
             ]
           ]
         }
@@ -110,16 +110,7 @@
           "rule": "color-contrast",
           "targets": [
             [
-              ".brand-mark"
-            ],
-            [
               "#actor-switch"
-            ],
-            [
-              "button[data-action=\"dashboard\"] > span[aria-hidden=\"true\"]"
-            ],
-            [
-              "button[data-action=\"notifications\"] > span[aria-hidden=\"true\"]"
             ],
             [
               "#status-filter"
@@ -128,13 +119,22 @@
               ".active > span[aria-hidden=\"true\"]"
             ],
             [
+              ".brand-mark"
+            ],
+            [
               ".case-row:nth-child(2) > .badge > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".case-row:nth-child(4) > .badge > span[aria-hidden=\"true\"]"
             ],
             [
               ".hold > span[aria-hidden=\"true\"]"
             ],
             [
-              ".case-row:nth-child(4) > .badge > span[aria-hidden=\"true\"]"
+              "button[data-action=\"dashboard\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "button[data-action=\"notifications\"] > span[aria-hidden=\"true\"]"
             ]
           ]
         }
@@ -149,16 +149,7 @@
           "rule": "color-contrast",
           "targets": [
             [
-              ".brand-mark"
-            ],
-            [
               "#actor-switch"
-            ],
-            [
-              "button[data-action=\"dashboard\"] > span[aria-hidden=\"true\"]"
-            ],
-            [
-              "button[data-action=\"notifications\"] > span[aria-hidden=\"true\"]"
             ],
             [
               "#status-filter"
@@ -167,17 +158,38 @@
               ".active > span[aria-hidden=\"true\"]"
             ],
             [
+              ".brand-mark"
+            ],
+            [
               ".case-row:nth-child(2) > .badge > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".case-row:nth-child(4) > .badge > span[aria-hidden=\"true\"]"
             ],
             [
               ".hold > span[aria-hidden=\"true\"]"
             ],
             [
-              ".case-row:nth-child(4) > .badge > span[aria-hidden=\"true\"]"
+              "button[data-action=\"dashboard\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "button[data-action=\"notifications\"] > span[aria-hidden=\"true\"]"
             ]
           ]
         }
       ]
+    },
+    {
+      "screen": "rejection form",
+      "violations": 0,
+      "passed_rules": 22,
+      "manual_review": []
+    },
+    {
+      "screen": "rejection validation",
+      "violations": 0,
+      "passed_rules": 28,
+      "manual_review": []
     },
     {
       "screen": "new arrival",
@@ -221,10 +233,13 @@
           "rule": "color-contrast",
           "targets": [
             [
+              "#actor-switch"
+            ],
+            [
               ".brand-mark"
             ],
             [
-              "#actor-switch"
+              ".done > span[aria-hidden=\"true\"]"
             ],
             [
               "button[aria-current=\"page\"] > span[aria-hidden=\"true\"]"
@@ -234,12 +249,6 @@
             ],
             [
               "div > .badge > span[aria-hidden=\"true\"]"
-            ],
-            [
-              ".done > span[aria-hidden=\"true\"]"
-            ],
-            [
-              "li[aria-current=\"step\"] > span[aria-hidden=\"true\"]"
             ],
             [
               "li:nth-child(3) > span[aria-hidden=\"true\"]"
@@ -261,6 +270,9 @@
             ],
             [
               "li:nth-child(9) > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "li[aria-current=\"step\"] > span[aria-hidden=\"true\"]"
             ]
           ]
         }
@@ -284,8 +296,26 @@
     {
       "screen": "offboarding confirmation",
       "violations": 0,
-      "passed_rules": 28,
-      "manual_review": []
+      "passed_rules": 30,
+      "manual_review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            [
+              "#dialog-title"
+            ],
+            [
+              "#f-retention_days"
+            ],
+            [
+              "#f-retention_legal_basis"
+            ],
+            [
+              "#f-retention_plan"
+            ]
+          ]
+        }
+      ]
     },
     {
       "screen": "notifications",
@@ -296,10 +326,10 @@
           "rule": "color-contrast",
           "targets": [
             [
-              ".brand-mark"
+              "#actor-switch"
             ],
             [
-              "#actor-switch"
+              ".brand-mark"
             ],
             [
               "button[data-action=\"dashboard\"][type=\"button\"] > span[aria-hidden=\"true\"]"
@@ -324,6 +354,57 @@
       "manual_review": []
     },
     {
+      "screen": "employee first steps",
+      "violations": 0,
+      "passed_rules": 45,
+      "manual_review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            [
+              "#actor-switch"
+            ],
+            [
+              ".brand-mark"
+            ],
+            [
+              ".done:nth-child(1) > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".done:nth-child(2) > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".done:nth-child(4) > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "button[aria-current=\"page\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "button[data-action=\"notifications\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "div > .active.badge > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "li:nth-child(6) > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "li:nth-child(7) > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "li:nth-child(8) > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "li:nth-child(9) > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "li[aria-current=\"step\"] > span[aria-hidden=\"true\"]"
+            ]
+          ]
+        }
+      ]
+    },
+    {
       "screen": "dark dashboard",
       "violations": 0,
       "passed_rules": 45,
@@ -332,34 +413,43 @@
           "rule": "color-contrast",
           "targets": [
             [
-              ".brand-mark"
-            ],
-            [
               "#actor-switch"
             ],
             [
-              "button[data-action=\"dashboard\"] > span[aria-hidden=\"true\"]"
+              ".brand-mark"
+            ],
+            [
+              ".done:nth-child(1) > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".done:nth-child(2) > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".done:nth-child(4) > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "button[aria-current=\"page\"] > span[aria-hidden=\"true\"]"
             ],
             [
               "button[data-action=\"notifications\"] > span[aria-hidden=\"true\"]"
             ],
             [
-              "#status-filter"
+              "div > .active.badge > span[aria-hidden=\"true\"]"
             ],
             [
-              ".case-row:nth-child(1) > .active.badge > span[aria-hidden=\"true\"]"
+              "li:nth-child(6) > span[aria-hidden=\"true\"]"
             ],
             [
-              ".case-row:nth-child(2) > .active.badge > span[aria-hidden=\"true\"]"
+              "li:nth-child(7) > span[aria-hidden=\"true\"]"
             ],
             [
-              ".case-row:nth-child(3) > .badge > span[aria-hidden=\"true\"]"
+              "li:nth-child(8) > span[aria-hidden=\"true\"]"
             ],
             [
-              ".hold > span[aria-hidden=\"true\"]"
+              "li:nth-child(9) > span[aria-hidden=\"true\"]"
             ],
             [
-              ".case-row:nth-child(5) > .badge > span[aria-hidden=\"true\"]"
+              "li[aria-current=\"step\"] > span[aria-hidden=\"true\"]"
             ]
           ]
         }
@@ -389,34 +479,43 @@
           "rule": "color-contrast",
           "targets": [
             [
-              ".brand-mark"
-            ],
-            [
               "#actor-switch"
             ],
             [
-              "button[data-action=\"dashboard\"] > span[aria-hidden=\"true\"]"
+              ".brand-mark"
+            ],
+            [
+              ".done:nth-child(1) > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".done:nth-child(2) > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".done:nth-child(4) > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "button[aria-current=\"page\"] > span[aria-hidden=\"true\"]"
             ],
             [
               "button[data-action=\"notifications\"] > span[aria-hidden=\"true\"]"
             ],
             [
-              "#status-filter"
+              "div > .active.badge > span[aria-hidden=\"true\"]"
             ],
             [
-              ".case-row:nth-child(1) > .active.badge > span[aria-hidden=\"true\"]"
+              "li:nth-child(6) > span[aria-hidden=\"true\"]"
             ],
             [
-              ".case-row:nth-child(2) > .active.badge > span[aria-hidden=\"true\"]"
+              "li:nth-child(7) > span[aria-hidden=\"true\"]"
             ],
             [
-              ".case-row:nth-child(3) > .badge > span[aria-hidden=\"true\"]"
+              "li:nth-child(8) > span[aria-hidden=\"true\"]"
             ],
             [
-              ".hold > span[aria-hidden=\"true\"]"
+              "li:nth-child(9) > span[aria-hidden=\"true\"]"
             ],
             [
-              ".case-row:nth-child(5) > .badge > span[aria-hidden=\"true\"]"
+              "li[aria-current=\"step\"] > span[aria-hidden=\"true\"]"
             ]
           ]
         }
@@ -459,6 +558,150 @@
       "foreground": "#72868d",
       "background": "#182d35",
       "ratio": 3.76
+    },
+    {
+      "element": "body text light",
+      "foreground": "#172e35",
+      "background": "#f3f6f7",
+      "ratio": 13.08
+    },
+    {
+      "element": "secondary text light",
+      "foreground": "#4e646c",
+      "background": "#f3f6f7",
+      "ratio": 5.75
+    },
+    {
+      "element": "link text light",
+      "foreground": "#075e52",
+      "background": "#f3f6f7",
+      "ratio": 7.08
+    },
+    {
+      "element": "primary button light",
+      "foreground": "#ffffff",
+      "background": "#075e52",
+      "ratio": 7.69
+    },
+    {
+      "element": "danger button light",
+      "foreground": "#ffffff",
+      "background": "#9c2635",
+      "ratio": 7.66
+    },
+    {
+      "element": "badge neutral",
+      "foreground": "#304c57",
+      "background": "#eef3f6",
+      "ratio": 8.18
+    },
+    {
+      "element": "badge active",
+      "foreground": "#215436",
+      "background": "#e5f2e9",
+      "ratio": 7.63
+    },
+    {
+      "element": "badge on hold",
+      "foreground": "#70480c",
+      "background": "#fff3d8",
+      "ratio": 7.27
+    },
+    {
+      "element": "badge alert",
+      "foreground": "#8d2635",
+      "background": "#fce8e9",
+      "ratio": 7.26
+    },
+    {
+      "element": "warning notice",
+      "foreground": "#633b00",
+      "background": "#fff4d9",
+      "ratio": 8.9
+    },
+    {
+      "element": "error notice",
+      "foreground": "#8d1f2e",
+      "background": "#fff0f0",
+      "ratio": 8.01
+    },
+    {
+      "element": "information notice",
+      "foreground": "#244b5b",
+      "background": "#eaf3f7",
+      "ratio": 8.36
+    },
+    {
+      "element": "body text dark",
+      "foreground": "#eef5f7",
+      "background": "#102027",
+      "ratio": 15.14
+    },
+    {
+      "element": "secondary text dark",
+      "foreground": "#b6c8cf",
+      "background": "#102027",
+      "ratio": 9.66
+    },
+    {
+      "element": "link text dark",
+      "foreground": "#8ee0c9",
+      "background": "#102027",
+      "ratio": 10.86
+    },
+    {
+      "element": "primary button dark",
+      "foreground": "#102b25",
+      "background": "#8ee0c9",
+      "ratio": 9.79
+    },
+    {
+      "element": "danger button dark",
+      "foreground": "#44151b",
+      "background": "#fbb1b9",
+      "ratio": 8.83
+    },
+    {
+      "element": "sidebar text",
+      "foreground": "#eef7f9",
+      "background": "#102f36",
+      "ratio": 13.03
+    },
+    {
+      "element": "selected navigation",
+      "foreground": "#102f36",
+      "background": "#ffffff",
+      "ratio": 14.17
+    },
+    {
+      "element": "focus ring light",
+      "foreground": "#a13600",
+      "background": "#ffffff",
+      "ratio": 6.9
+    },
+    {
+      "element": "body text high contrast light",
+      "foreground": "#091b21",
+      "background": "#ffffff",
+      "ratio": 17.64
+    },
+    {
+      "element": "link high contrast light",
+      "foreground": "#003e35",
+      "background": "#ffffff",
+      "ratio": 12.07
+    },
+    {
+      "element": "body text high contrast dark",
+      "foreground": "#ffffff",
+      "background": "#08171d",
+      "ratio": 18.25
+    },
+    {
+      "element": "secondary text high contrast dark",
+      "foreground": "#e3edf0",
+      "background": "#08171d",
+      "ratio": 15.33
     }
   ],
   "limitations": [
@@ -467,18 +710,18 @@
   ],
   "source_sha256": {
     "backend/__init__.py": "f74a0ab29c8c5878d5f6a883257880039896088d2398fe6593e14eb898e623eb",
-    "backend/app.py": "2d68c15a1f1f0f29101f47972e268ff17ea0ec50704cd265551de527d12d83c4",
-    "backend/auth.py": "765e731edf55d01b2e9ce4b8309ad989f7ccadd50186543291fb851655a1262d",
+    "backend/app.py": "8a3d64835e2e72de35fd78eef94bf12287dcb9e20372618505c23de0c762db40",
+    "backend/auth.py": "f6b4ea9c4a3272d0210e5674721680042d33a7ee61224b815a1a00281bd9cf83",
     "backend/database.py": "2bc94012b01dad3c7ff219266c4d124ec576e32bf82c7179f802dceda754dd75",
     "backend/errors.py": "ec4e6ef2b2a71251ae47c2fe1fb11cd3f57f842c6f70e309853866a4c99fe895",
-    "backend/models.py": "14d5325c687b9ac4f137cc92b6eec8ac66ca16d23e7e17f499f226b1ca2db5d5",
-    "backend/routes.py": "a5020bd42ebb14b3db81d54fbd80d909d3a5c6dbaa107220b3d507578ae72c5f",
-    "backend/schemas.py": "5eea9cb723095b9a5861b4771557b1da825560595e925ed20932c57a3c486786",
-    "backend/seed.py": "ac40519c6e7c092db2cb9a8077177f68b4bb108d440d337b18e62db11d1ad2b7",
-    "backend/static/app.css": "8f45e5b2fc9cc4fa4473519620f56c7aff99b02a2a14a7211e215a4e3d6e319b",
-    "backend/static/app.js": "d1bcd0787e8dc2e06f29b58835d14687dcf0d41c06dce59bb944a2458737bb32",
-    "backend/static/i18n.js": "bb0f6a54dcb0c6a47e0ee46bef668dd5cce43ffd54b55eaa6872f2e0cf08eaeb",
+    "backend/models.py": "4bf50d12f76e7261db7fa1b99130b91812328330d3aea34a49077c089b283ab5",
+    "backend/routes.py": "1284bd8a8e276502d2668d43aafc85661d96bed00fae40227a0046cdb48adad8",
+    "backend/schemas.py": "c90007f46a5c13847d640a931494b0d582a50422d64d5367b1766ad24e7d42ab",
+    "backend/seed.py": "e42b2b7062ea4155e24cb8968a9b8ace141f763c02f33c1cf2786a490c27069b",
+    "backend/static/app.css": "186dc40d458341ed9da92b843aa4b42077e9c884365655d7fe97ee420eaf8c7b",
+    "backend/static/app.js": "cf16291f7f788eda95948bade7ffb98d7c9fe1a35630b6b2d2029379b4089f14",
+    "backend/static/i18n.js": "32b9f69dd95457ebd6b2fc54444afdc87173fbef5d00ce24ec39e9e765dda718",
     "backend/templates/index.html": "bb09f7c204fd2b3fa870c0e8bf8af94df13d160109e82b62e766d5e1d1056a10",
-    "backend/workflow_engine.py": "27b6b9f25d68026644c1805d3f133ea0dbfb3cb8dbee8ddd83bd16ad2efa3e3e"
+    "backend/workflow_engine.py": "b2d1c01b9676ea167e10e81c1d156ab7d09db1f0eaa3997ede5b1cae51d426ae"
   }
 }

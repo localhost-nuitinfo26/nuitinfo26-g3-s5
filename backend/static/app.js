@@ -9,11 +9,16 @@ let language = stored('language') === 'en' ? 'en' : 'fr';
 let token = null, actor = null, expiresAt = null, users = [], notifications = [], detail = null, view = 'login';
 let demoControllerToken = null;
 const issuedTokens = new Set();
-let dialogReturn = null, reauthReturn = null, working = false;
+let dialogReturn = null, reauthReturn = null, working = false, liveRefreshFailed = false;
 const demoMode = document.body.dataset.demo === 'true';
 const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const t = key => words[key]?.[language === 'fr' ? 0 : 1] ?? key;
-const states = ['PENDING_IT_CHECK','ON_HOLD_HARDWARE','ACCOUNT_PROVISIONED','ACTIVE','MAILBOX_MONITORING','REMINDER_SENT','CLOSED'];
+const statusText = status => t({
+  PENDING_IT_CHECK:'statusPendingIt',
+  ACCOUNT_PROVISIONED:'statusAccountProvisioned',
+  OFFBOARDING_INITIATED:'statusOffboardingScheduled',
+}[status] || status);
+const states = ['PENDING_IT_CHECK','ON_HOLD_HARDWARE','ACCOUNT_PROVISIONED','ACTIVE','REJECTED','OFFBOARDING_INITIATED','MAILBOX_MONITORING','REMINDER_SENT','CLOSED'];
 const announce = message => { $('#live-status').textContent = ''; setTimeout(() => { $('#live-status').textContent = message; }, 40); };
 const focusHeading = () => requestAnimationFrame(() => $(`#${view}-view h1`)?.focus());
 
@@ -34,7 +39,7 @@ function translate() {
     [...$('#actor-switch').options].forEach((option,index) => { option.textContent = labels[index]; });
   }
   const selected = $('#status-filter').value;
-  $('#status-filter').innerHTML = `<option value="">${t('all')}</option>${states.map(s => `<option value="${s}">${t(s)}</option>`).join('')}`;
+  $('#status-filter').innerHTML = `<option value="">${t('all')}</option>${states.map(s => `<option value="${s}">${statusText(s)}</option>`).join('')}`;
   $('#status-filter').value = selected;
   if (actor) {
     identity();
@@ -163,17 +168,19 @@ async function loadData() {
 function canAct(user) {
   if (user.role !== 'EMPLOYEE') return false;
   if (actor.role === 'HR') return user.status === 'ACTIVE';
-  if (actor.role === 'IT') return ['PENDING_IT_CHECK','ON_HOLD_HARDWARE','ACCOUNT_PROVISIONED'].includes(user.status) || (['MAILBOX_MONITORING','REMINDER_SENT'].includes(user.status) && !user.it_closure_confirmed);
-  return actor.role === 'MANAGER' && user.manager_id === actor.id && ['MAILBOX_MONITORING','REMINDER_SENT'].includes(user.status) && !user.manager_closure_confirmed;
+  if (actor.role === 'IT') return ['PENDING_IT_CHECK','ON_HOLD_HARDWARE','ACCOUNT_PROVISIONED'].includes(user.status) || (user.status === 'REMINDER_SENT' && !user.it_closure_confirmed);
+  return actor.role === 'MANAGER' && user.manager_id === actor.id && user.status === 'REMINDER_SENT' && !user.manager_closure_confirmed;
 }
 
 function badge(status) {
-  const icon = status === 'ACTIVE' || status === 'CLOSED' ? '✓' : status === 'ON_HOLD_HARDWARE' ? 'Ⅱ' : status === 'REMINDER_SENT' ? '⚠' : '◷';
-  return `<span class="badge ${status === 'ACTIVE' || status === 'CLOSED' ? 'active' : status === 'ON_HOLD_HARDWARE' ? 'hold' : status === 'REMINDER_SENT' ? 'alert' : ''}"><span aria-hidden="true">${icon}</span> ${t(status)}</span>`;
+  const icon = status === 'ACTIVE' || status === 'CLOSED' ? '✓' : status === 'ON_HOLD_HARDWARE' ? 'Ⅱ' : status === 'REMINDER_SENT' || status === 'REJECTED' ? '!' : '◷';
+  return `<span class="badge ${status === 'ACTIVE' || status === 'CLOSED' ? 'active' : status === 'ON_HOLD_HARDWARE' ? 'hold' : ['REMINDER_SENT','REJECTED'].includes(status) ? 'alert' : ''}"><span aria-hidden="true">${icon}</span> ${statusText(status)}</span>`;
 }
 function nextLabel(user) {
-  if (['PENDING_IT_CHECK','ON_HOLD_HARDWARE','ACCOUNT_PROVISIONED'].includes(user.status)) return t('awaitIT');
-  if (['MAILBOX_MONITORING','REMINDER_SENT'].includes(user.status)) return `${t('itApproval')} : ${t(user.it_closure_confirmed ? 'confirmed':'pending')} · ${t('managerApproval')} : ${t(user.manager_closure_confirmed ? 'confirmed':'pending')}`;
+  if (['PENDING_IT_CHECK','ON_HOLD_HARDWARE','ACCOUNT_PROVISIONED'].includes(user.status)) return t(user.status === 'PENDING_IT_CHECK' ? 'awaitDecision' : 'awaitIT');
+  if (user.status === 'OFFBOARDING_INITIATED') return `${t('offboardingScheduled')} · ${date(user.departure_date)}`;
+  if (user.status === 'MAILBOX_MONITORING') return t('awaitingPreclosureReminder');
+  if (user.status === 'REMINDER_SENT') return `${t('itApproval')} : ${t(user.it_closure_confirmed ? 'confirmed':'pending')} · ${t('managerApproval')} : ${t(user.manager_closure_confirmed ? 'confirmed':'pending')}`;
   return t(user.status === 'ACTIVE' ? 'activeNext' : 'noAction');
 }
 
@@ -208,13 +215,14 @@ function renderDetail() {
   const u = detail.user;
   const manager = users.find(person => person.id === u.manager_id);
   const actions = detail.pending_actions.filter(action => action.can_execute);
-  const labels = { 'hardware-check':'checkHardware', 'resolve-hardware':'resolveHardware', activate:'activate', offboard:'offboard', 'confirm-closure':'confirmClosure' };
-  const stage = ['PENDING_IT_CHECK','ON_HOLD_HARDWARE','ACCOUNT_PROVISIONED'].includes(u.status) ? 1 : u.status === 'ACTIVE' ? 2 : 3;
+  const labels = { 'hardware-check':'checkHardware', 'resolve-hardware':'resolveHardware', activate:'activate', offboard:'offboard', reject:'rejectRequest', 'confirm-closure':'confirmClosure' };
   const facts = [['email',u.email],['department',u.department || t('notProvided')],['country',u.country || t('notProvided')],['manager_id',manager?.full_name || (u.manager_id ? `#${u.manager_id}` : t('notProvided'))],['start_date',date(u.start_date)],['hardware',t(u.hardware_available === null ? 'notChecked' : u.hardware_available ? 'available':'unavailable')]];
   if (u.investment_ticket_ref) facts.push(['ticket',u.investment_ticket_ref]);
   if (u.departure_date) facts.push(['departure_date',date(u.departure_date)],['mailboxEnd',date(u.mailbox_end_date)]);
-  const hint = u.status === 'CLOSED' ? 'closedLocal' : ['MAILBOX_MONITORING','REMINDER_SENT'].includes(u.status) ? 'monitorHint' : u.status === 'ON_HOLD_HARDWARE' ? 'holdHint' : u.status === 'ACTIVE' ? 'activeHint' : 'waitHint';
-  $('#detail-view').innerHTML = `<button type="button" class="text-button back-button" data-action="dashboard">${t('back')}</button><div class="page-heading"><div><p class="eyebrow">${t('lifecycle')}</p><h1 id="detail-title" tabindex="-1">${escape(u.full_name)}</h1>${badge(u.status)}</div><button type="button" data-action="refresh-detail">${t('refresh')}</button></div>${mailboxCountdown(u)}<ol class="progress" aria-label="${t('lifecycle')}">${progressSteps(u)}</ol><div class="detail-layout"><div><section class="panel" aria-labelledby="next-heading"><h2 id="next-heading">${t('next')}</h2><p>${t(hint)}</p>${u.departure_date ? `<p>${t('itApproval')} : <strong>${t(u.it_closure_confirmed ? 'confirmed':'pending')}</strong><br>${t('managerApproval')} : <strong>${t(u.manager_closure_confirmed ? 'confirmed':'pending')}</strong></p>`:''}<div class="action-buttons">${actions.map(action => `<button type="button" class="primary" data-action="workflow" data-kind="${action.action}">${t(labels[action.action])}</button>`).join('')}${demoMode && ['IT','HR'].includes(actor.role) && u.status === 'MAILBOX_MONITORING' ? `<button type="button" data-action="workflow" data-kind="simulate-reminder">${t('simulateJ3')}</button>`:''}</div></section><section class="panel" aria-labelledby="profile-heading"><h2 id="profile-heading">${t('profile')}</h2><dl class="facts">${facts.map(([key,value]) => `<div><dt>${t(key)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl></section></div><section class="panel" aria-labelledby="history-heading"><h2 id="history-heading">${t('history')}</h2><ol class="timeline">${detail.audit_logs.length ? detail.audit_logs.map(log => `<li><strong>${t(log.action)}</strong><time datetime="${escape(log.timestamp)}">${escape(date(log.timestamp))}</time><small>${t(log.actor_role === 'SYSTEM' ? 'system' : log.actor_role)}</small><small>${log.previous_status ? t(log.previous_status) : '?'} &rarr; ${t(log.new_status)}</small>${log.comment ? `<p>${escape(log.comment)}</p>`:''}</li>`).join('') : `<li>${t('timelineEmpty')}</li>`}</ol></section></div>`;
+  const hint = u.status === 'CLOSED' ? 'closedLocal' : u.status === 'REJECTED' ? 'rejectedHint' : u.status === 'OFFBOARDING_INITIATED' ? 'scheduledHint' : ['MAILBOX_MONITORING','REMINDER_SENT'].includes(u.status) ? 'monitorHint' : u.status === 'ON_HOLD_HARDWARE' ? 'holdHint' : u.status === 'ACTIVE' ? 'activeHint' : 'waitHint';
+  const employeeChecklist = actor.id === u.id && u.status === 'ACTIVE' ? `<section class="panel" aria-labelledby="first-steps-heading"><h2 id="first-steps-heading">${t('firstStepsTitle')}</h2><p>${t('firstStepsIntro')}</p><ol><li>${t('firstStepIdentity')}</li><li>${t('firstStepCredentials')}</li><li>${t('firstStepAccess')}</li><li>${t('firstStepHelp')}</li></ol></section>` : '';
+  const simulateDeparture = demoMode && ['IT','HR'].includes(actor.role) && u.status === 'OFFBOARDING_INITIATED' ? `<button type="button" data-action="workflow" data-kind="simulate-departure">${t('simulateDeparture')}</button>` : '';
+  $('#detail-view').innerHTML = `<button type="button" class="text-button back-button" data-action="dashboard">${t('back')}</button><div class="page-heading"><div><p class="eyebrow">${t('lifecycle')}</p><h1 id="detail-title" tabindex="-1">${escape(u.full_name)}</h1>${badge(u.status)}</div><button type="button" data-action="refresh-detail">${t('refresh')}</button></div>${mailboxCountdown(u)}<ol class="progress" aria-label="${t('lifecycle')}">${progressSteps(u)}</ol><div class="detail-layout"><div><section class="panel" aria-labelledby="next-heading"><h2 id="next-heading">${t('next')}</h2><p>${t(hint)}</p>${u.departure_date && ['MAILBOX_MONITORING','REMINDER_SENT','CLOSED'].includes(u.status) ? `<p>${t('itApproval')} : <strong>${t(u.it_closure_confirmed ? 'confirmed':'pending')}</strong><br>${t('managerApproval')} : <strong>${t(u.manager_closure_confirmed ? 'confirmed':'pending')}</strong></p>`:''}<div class="action-buttons">${actions.map(action => `<button type="button" class="primary" data-action="workflow" data-kind="${action.action}">${t(labels[action.action])}</button>`).join('')}${simulateDeparture}${demoMode && ['IT','HR'].includes(actor.role) && u.status === 'MAILBOX_MONITORING' ? `<button type="button" data-action="workflow" data-kind="simulate-reminder">${t('simulateJ3')}</button>`:''}</div></section>${employeeChecklist}<section class="panel" aria-labelledby="profile-heading"><h2 id="profile-heading">${t('profile')}</h2><dl class="facts">${facts.map(([key,value]) => `<div><dt>${t(key)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl></section></div><section class="panel" aria-labelledby="history-heading"><h2 id="history-heading">${t('history')}</h2><ol class="timeline">${detail.audit_logs.length ? detail.audit_logs.map(log => `<li><strong>${t(log.action)}</strong><time datetime="${escape(log.timestamp)}">${escape(date(log.timestamp))}</time><small>${t(log.actor_role === 'SYSTEM' ? 'system' : log.actor_role)}</small><small>${log.previous_status ? t(log.previous_status) : '?'} &rarr; ${t(log.new_status)}</small>${log.comment ? `<p>${escape(log.comment)}</p>`:''}</li>`).join('') : `<li>${t('timelineEmpty')}</li>`}</ol></section></div>`;
   if (view === 'detail') setTitle();
 }
 
@@ -231,21 +239,24 @@ function renderNotifications() {
 }
 
 function progressSteps(user) {
-  const stages = ['REQUESTED','PENDING_IT_CHECK','ON_HOLD_HARDWARE','ACCOUNT_PROVISIONED','ACTIVE','OFFBOARDING_INITIATED','MAILBOX_MONITORING','REMINDER_SENT','CLOSED'];
+  const onboarding = ['REQUESTED','PENDING_IT_CHECK','ON_HOLD_HARDWARE','ACCOUNT_PROVISIONED','ACTIVE'];
+  const offboarding = ['OFFBOARDING_INITIATED','MAILBOX_MONITORING','REMINDER_SENT','CLOSED'];
+  const stages = user.status === 'REJECTED' ? [...onboarding,'REJECTED'] : [...onboarding,...offboarding];
   const reached = new Set(detail.audit_logs.flatMap(log => [log.previous_status,log.new_status]));
   return stages.map((state,index) => {
     const current = state === user.status;
     const passed = reached.has(state) && !current;
     const skipped = !reached.has(state) && index < stages.indexOf(user.status);
     const note = current ? (state === 'ON_HOLD_HARDWARE' ? 'blockedStep':'currentStep') : passed ? 'completedStep' : skipped ? 'skippedStep':'upcomingStep';
-    return `<li class="${passed ? 'done':''}" ${current ? 'aria-current="step"':''}><span aria-hidden="true">${passed ? '✓' : current ? '◉' : skipped ? '—' : '○'}</span> ${t(state)}<span class="step-note">${t(note)}</span></li>`;
+    return `<li class="${passed ? 'done':''}" ${current ? 'aria-current="step"':''}><span aria-hidden="true">${passed ? '✓' : current ? '◉' : skipped ? '—' : '○'}</span> ${statusText(state)}<span class="step-note">${t(note)}</span></li>`;
   }).join('');
 }
 
 function mailboxCountdown(user) {
   if (!user.mailbox_end_date || user.status === 'CLOSED') return '';
   const days = Math.ceil((new Date(user.mailbox_end_date) - new Date()) / 86400000);
-  return `<p class="notice ${days <= 3 ? 'warning':'info'}">${t('mailboxEnd')} : <strong>${escape(date(user.mailbox_end_date))}</strong><br>${days < 0 ? `${Math.abs(days)} ${t('daysOverdue')}` : `${days} ${t('daysRemaining')}`}</p>`;
+  const target = user.status === 'OFFBOARDING_INITIATED' ? `${t('departure_date')} : <strong>${escape(date(user.departure_date))}</strong><br>` : '';
+  return `<p class="notice ${days <= 3 ? 'warning':'info'}">${target}${t('mailboxEnd')} : <strong>${escape(date(user.mailbox_end_date))}</strong><br>${days < 0 ? `${Math.abs(days)} ${t('daysOverdue')}` : `${days} ${t('daysRemaining')}`}</p>`;
 }
 
 $('#actor-switch')?.addEventListener('change', async event => {
@@ -278,6 +289,39 @@ setInterval(async () => {
     $('#notification-bell').setAttribute('aria-label',`${t('notifications')} · ${count} ${t('unread')}`);
     announce(`${incoming.length} ${t('newNotifications')}`);
   } catch { /* The next user action reports connection errors without interrupting reading. */ }
+},30000);
+
+setInterval(async () => {
+  if (!actor || working || document.hidden || $('#dialog').open || $('#reauth-dialog').open) return;
+  try {
+    const refreshed = await allPages('/users');
+    if (liveRefreshFailed) $('#global-error').hidden = true;
+    liveRefreshFailed = false;
+    const previous = new Map(users.map(user => [user.id, user]));
+    const changed = refreshed.filter(user => previous.get(user.id)?.updated_at !== user.updated_at);
+    users = refreshed;
+    if (!changed.length) return;
+    renderDashboard();
+    if (detail && changed.some(user => user.id === detail.user.id)) {
+      const focused = document.activeElement;
+      const focusAction = focused?.dataset?.action;
+      const focusKind = focused?.dataset?.kind;
+      const wasInDetail = $('#detail-view').contains(focused);
+      detail = await api(`/users/${detail.user.id}/timeline`);
+      renderDetail();
+      if (focusAction) {
+        const selector = `[data-action="${CSS.escape(focusAction)}"]${focusKind ? `[data-kind="${CSS.escape(focusKind)}"]` : ''}`;
+        $(selector, $('#detail-view'))?.focus();
+      } else if (wasInDetail) $('#detail-title').focus();
+      const updated = detail.user;
+      announce(`${t('statusUpdated')} : ${updated.full_name}, ${statusText(updated.status)}.`);
+    } else {
+      announce(t('casesUpdated'));
+    }
+  } catch (error) {
+    if (!liveRefreshFailed) showError(error);
+    liveRefreshFailed = true;
+  }
 },30000);
 
 function openDialog(title, html, trigger = document.activeElement) {
@@ -315,18 +359,50 @@ function newCase() {
 function workflowDialog(kind) {
   const u = detail.user;
   let content = `<p><strong>${escape(u.full_name)}</strong> · ${escape(u.email)}</p>`, title, button = 'save', danger = false;
-  const hints = { 'resolve-hardware':'resolveHint', activate:'activateHint', offboard:'offboardHint', 'confirm-closure':'closureHint', 'simulate-reminder':'simulateHint' };
-  const titles = { 'hardware-check':'checkHardware', 'resolve-hardware':'resolveHardware', activate:'activate', offboard:'offboard', 'confirm-closure':'confirmClosure', 'simulate-reminder':'simulateJ3' };
+  const hints = { 'resolve-hardware':'resolveHint', activate:'activateHint', offboard:'scheduledOffboardHint', reject:'rejectHint', 'confirm-closure':'closureHint', 'simulate-reminder':'simulateHint', 'simulate-departure':'simulateDepartureHint' };
+  const titles = { 'hardware-check':'checkHardware', 'resolve-hardware':'resolveHardware', activate:'activate', offboard:'offboard', reject:'rejectRequest', 'confirm-closure':'confirmClosure', 'simulate-reminder':'simulateJ3', 'simulate-departure':'simulateDeparture' };
   title = t(titles[kind]);
   if (hints[kind]) content += `<div class="notice ${['offboard','confirm-closure'].includes(kind) ? 'warning':'info'}">${t(hints[kind])}</div>`;
   if (kind === 'hardware-check') content += field('is_available','select',{help:t('hardwareHelp'),options:`<option value="">${t('select')}</option><option value="true">${t('yes')}</option><option value="false">${t('no')}</option>`});
   if (['hardware-check','resolve-hardware'].includes(kind)) content += field('comment','textarea',{optional:true});
-  if (kind === 'offboard') content += field('departure_date','datetime-local',{help:`${t('localTime')} ${browserZone}.`}) + field('retention_days','number',{value:'30',attrs:'min="0" max="3650" step="1"'});
-  if (['offboard','confirm-closure'].includes(kind)) {
+  if (kind === 'reject') content += field('reason','textarea',{help:t('rejectionReasonHelp')});
+  if (kind === 'offboard') {
+    const bases = ['6(1)(a)','6(1)(b)','6(1)(c)','6(1)(d)','6(1)(e)','6(1)(f)'];
+    const basisOptions = `<option value="">${t('select')}</option>${bases.map(basis => `<option value="${basis}">${t(`basis6${basis.slice(-2, -1)}`)}</option>`).join('')}`;
+    content += field('departure_date','datetime-local',{help:`${t('localTime')} ${browserZone}.`})
+      + field('retention_plan','select',{options:`<option value="STANDARD">${t('standardRetention')}</option><option value="LONG">${t('longRetention')}</option>`})
+      + field('retention_days','select',{options:`<option value="30">30 ${t('days')}</option><option value="90">90 ${t('days')}</option><option value="180">180 ${t('days')}</option><option value="365">365 ${t('days')}</option>`})
+      + field('retention_legal_basis','select',{help:t('retentionBasisHelp'),options:basisOptions})
+      + field('retention_purpose','textarea',{help:t('retentionPurposeHelp'),attrs:'minlength="10" maxlength="1000"'});
+  }
+  if (['offboard','confirm-closure','reject'].includes(kind)) {
     content += `<label class="check-label" for="f-acknowledge"><input id="f-acknowledge" name="acknowledge" type="checkbox" required><span>${t('acknowledge')}</span></label>`;
     button = 'confirmAction'; danger = true;
   }
   openDialog(title, actionForm(content,kind,button,danger));
+  if (kind === 'hardware-check') syncHardwareReason();
+  if (kind === 'offboard') syncRetentionPlan();
+}
+
+function syncHardwareReason() {
+  const choice = $('#f-is_available'), reason = $('#f-comment');
+  if (!choice || !reason) return;
+  const required = choice.value === 'false';
+  reason.required = required;
+  const label = reason.labels?.[0];
+  if (label) label.textContent = `${t('comment')}${required ? '' : ` (${t('optional')})`}`;
+}
+
+function syncRetentionPlan() {
+  const plan = $('#f-retention_plan'), durations = $('#f-retention_days');
+  if (!plan || !durations) return;
+  const long = plan.value === 'LONG';
+  [...durations.options].forEach(option => {
+    option.disabled = long ? option.value === '30' : option.value !== '30';
+    option.hidden = option.disabled;
+  });
+  if (long && durations.value === '30') durations.value = '90';
+  if (!long) durations.value = '30';
 }
 
 async function submitAction(form) {
@@ -340,6 +416,7 @@ async function submitAction(form) {
     if (new Date(data.departure_date) < new Date(detail.user.start_date)) { formErrors(form,[{field:'departure_date',message:language === 'fr' ? 'Le départ ne peut pas précéder l’arrivée.' : 'Departure cannot precede arrival.'}]); return; }
     data.departure_date = new Date(data.departure_date).toISOString(); data.retention_days = Number(data.retention_days);
   }
+  if (kind === 'simulate-reminder' || kind === 'simulate-departure') Object.keys(data).forEach(key => delete data[key]);
   const submit = $('button[type=submit]',form), label = submit.textContent;
   working = true; submit.disabled = true; submit.textContent = t('saving'); form.setAttribute('aria-busy','true');
   let result;
@@ -393,6 +470,10 @@ for (const dialog of $$('dialog')) {
 $('#login-form').addEventListener('submit',event => { event.preventDefault(); submitLogin(event.currentTarget); });
 $('#reauth-form').addEventListener('submit',event => { event.preventDefault(); submitLogin(event.currentTarget,true); });
 $('#dialog-content').addEventListener('submit',event => { event.preventDefault(); if (event.target.id === 'action-form') submitAction(event.target); });
+$('#dialog-content').addEventListener('change',event => {
+  if (event.target.id === 'f-is_available') syncHardwareReason();
+  if (event.target.id === 'f-retention_plan') syncRetentionPlan();
+});
 $('#filter-form').addEventListener('submit',event => event.preventDefault());
 let filterTimer;
 $('#filter-form').addEventListener('input',() => { renderCases(); clearTimeout(filterTimer); filterTimer = setTimeout(() => announce($('#result-count').textContent), 350); });

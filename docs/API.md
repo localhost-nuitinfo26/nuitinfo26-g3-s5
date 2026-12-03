@@ -47,12 +47,14 @@ Le profil contient les champs métier du modèle, `mailbox_archived_at`, `versio
 | `/workflow/onboard` | HR | Nouveau dossier | `PENDING_IT_CHECK`, HTTP 201 |
 | `/workflow/<id>/hardware-check` | IT | `PENDING_IT_CHECK` | `ACCOUNT_PROVISIONED` ou `ON_HOLD_HARDWARE` |
 | `/workflow/<id>/resolve-hardware` | IT | `ON_HOLD_HARDWARE` | `ACCOUNT_PROVISIONED` |
+| `/workflow/<id>/reject` | IT | `PENDING_IT_CHECK`, `ON_HOLD_HARDWARE`, `ACCOUNT_PROVISIONED` | `REJECTED` |
 | `/workflow/<id>/activate` | IT | `ACCOUNT_PROVISIONED` | `ACTIVE` |
-| `/workflow/<id>/offboard` | HR | `ACTIVE` | `MAILBOX_MONITORING` |
+| `/workflow/<id>/offboard` | HR | `ACTIVE` | `OFFBOARDING_INITIATED` |
+| `/workflow/<id>/simulate-departure` | IT ou HR, démo active | `OFFBOARDING_INITIATED` | `MAILBOX_MONITORING` |
 | `/workflow/<id>/simulate-reminder` | IT ou HR, démo active | `MAILBOX_MONITORING` | `REMINDER_SENT` |
-| `/workflow/<id>/confirm-closure` | IT ou manager affecté | `MAILBOX_MONITORING`, `REMINDER_SENT` | Confirmation partielle ou `CLOSED` |
+| `/workflow/<id>/confirm-closure` | IT ou manager affecté | `REMINDER_SENT` | Confirmation partielle ou `CLOSED` |
 
-Les transitions renvoient le profil mis à jour en HTTP 200, sauf la création en 201. Le rappel forcé renvoie `{"triggered": true, "user": {...}}` ; s’il a déjà été envoyé, `triggered` vaut `false`. Une confirmation déjà donnée ou une clôture déjà terminée renvoie le profil sans nouvel audit.
+Les transitions renvoient le profil mis à jour en HTTP 200, sauf la création en 201. Le refus exige un `reason` non vide, enregistré dans le journal append-only et communiqué aux RH et au manager. Un contrôle matériel négatif exige un commentaire expliquant la mise en attente. L’état `PENDING_IT_CHECK` rend visible la décision IT attendue ; le matériel accepté mène à `ACCOUNT_PROVISIONED` (« approuvé, prêt à activer »). Le rappel forcé et la simulation de départ renvoient `{"triggered": true, "user": {...}}` ; une répétition donne `triggered: false`. Une clôture avant le rappel préalable est interdite.
 
 ### Création d’un dossier
 
@@ -77,15 +79,33 @@ Les transitions renvoient le profil mis à jour en HTTP 200, sauf la création e
 {"is_available": false, "comment": "Ordinateur en attente de livraison"}
 ```
 
-`is_available` est un booléen JSON strict. `comment` est facultatif, limité à 2 000 caractères. La résolution du blocage accepte seulement `{"comment": "Matériel reçu"}`.
+`is_available` est un booléen JSON strict. `comment` est limité à 2 000 caractères. Il est obligatoire (au moins trois caractères utiles) pour un résultat négatif et facultatif pour un résultat positif. La résolution du blocage accepte seulement `{"comment": "Matériel reçu"}`.
+
+### Refus d’une demande
+
+```json
+{"reason": "Le rôle demandé ne correspond pas à la politique d’accès approuvée"}
+```
+
+Le motif est obligatoire (3 à 2 000 caractères), inscrit dans l’historique et inclus dans la notification au demandeur RH et au manager responsable.
 
 ### Départ
 
 ```json
-{"departure_date": "2027-01-15T17:00:00+01:00", "retention_days": 30}
+{
+  "departure_date": "2027-01-15T17:00:00+01:00",
+  "retention_plan": "LONG",
+  "retention_days": 180,
+  "retention_legal_basis": "6(1)(f)",
+  "retention_purpose": "Préservation limitée des éléments nécessaires à la gestion des litiges"
+}
 ```
 
-`departure_date` est obligatoire et ne doit pas précéder `start_date`. `retention_days` est un entier entre 0 et 3 650, par défaut 30. La date de fin est calculée en jours de 24 heures à partir de l’instant de départ. **L’accès est révoqué immédiatement à l’appel**, sans attendre une date de départ future.
+`departure_date` est obligatoire et ne doit pas précéder `start_date`. `retention_plan` vaut `STANDARD` (30 jours) ou `LONG` (90, 180 ou 365 jours) ; durée et plan doivent correspondre. `retention_legal_basis` choisit un fondement de l’article 6(1)(a)-(f), à valider par le DPO/conseil juridique. `retention_purpose` décrit la finalité (10 à 1 000 caractères). Plan, durée, finalité et fondement sont conservés dans le journal d’audit.
+
+La date de fin est calculée à partir de la date de départ. L’appel planifie le départ ; il ne révoque pas l’accès avant cette date. Le traitement externe `send-reminders` applique à l’échéance le départ planifié, révoque les sessions, puis envoie un rappel quand la fin de conservation approche (trois jours ou moins). Les deux confirmations IT et manager ne sont possibles qu’après ce rappel.
+
+Le compte, la messagerie et l’archivage restent simulés localement : aucune boîte réelle n’est effacée ou modifiée. La clôture `CLOSED` est une trace dans l’application, pas une preuve de suppression auprès d’un fournisseur externe.
 
 ## Erreurs
 

@@ -62,11 +62,12 @@ class WorkflowEngine:
             return "—"
         return value.astimezone(ZoneInfo(recipient.timezone)).strftime("%Y-%m-%d %H:%M %Z (%z)")
 
-    def notify(self, user, recipients, kind, event):
+    def notify(self, user, recipients, kind, event, reason=None):
         for recipient in {r.id: r for r in recipients}.values():
             name = user.full_name
             start = self.local_date(user.start_date, recipient)
             end = self.local_date(user.mailbox_end_date, recipient)
+            departure = self.local_date(user.departure_date, recipient)
             ref = user.investment_ticket_ref
             texts = {
                 "requested": (
@@ -79,8 +80,14 @@ class WorkflowEngine:
                     ("Compte prêt à activer", f"Le matériel de {name} est disponible. Activez le compte."),
                     ("Account ready for activation", f"Hardware for {name} is available. Activate the account.")),
                 "active": (
-                    ("Récapitulatif de l’arrivée", f"{name} : compte actif, identifiant {user.email}, matériel disponible. Arrivée : {start}. Le mot de passe est remis séparément par l’IT."),
-                    ("Onboarding summary", f"{name}: active account, login {user.email}, hardware available. Start: {start}. IT delivers the password separately.")),
+                    ("Récapitulatif d’activation", f"Collaborateur : {name}\nIdentifiant : {user.email}\nRôle applicatif : EMPLOYEE\nAccès : compte Parcours activé ; les autres accès ne sont pas attribués par ce workflow.\nMatériel : disponible\nArrivée : {start}\nProchaines étapes : l’IT remet les identifiants séparément ; le collaborateur vérifie son accès et contacte son manager ou l’IT en cas de difficulté."),
+                    ("Account activation summary", f"Employee: {name}\nIdentifier: {user.email}\nApplication role: EMPLOYEE\nAccess: Parcours account activated; other access is not granted by this workflow.\nEquipment: available\nStart: {start}\nNext steps: IT delivers credentials separately; the employee verifies access and contacts their manager or IT for help.")),
+                "rejected": (
+                    ("Demande refusée", f"La demande de compte de {name} a été refusée. Motif : {reason}"),
+                    ("Request rejected", f"The account request for {name} was rejected. Reason: {reason}")),
+                "offboard_scheduled": (
+                    ("Départ planifié", f"Le départ de {name} est prévu le {departure}. L’accès restera actif jusque-là. Fin de conservation prévue : {end}."),
+                    ("Offboarding scheduled", f"{name}'s departure is scheduled for {departure}. Access remains active until then. Retention ends: {end}.")),
                 "offboard": (
                     ("Suivi de messagerie", f"Accès révoqué pour {name}. Suivi confié au manager. Fin de conservation : {end}."),
                     ("Mailbox monitoring", f"Access revoked for {name}. Monitoring assigned to the manager. Retention ends: {end}.")),
@@ -117,12 +124,26 @@ class WorkflowEngine:
         user = self.target(user_id, {S.PENDING_IT_CHECK})
         user.hardware_available = payload.is_available
         if not payload.is_available:
+            if len(payload.comment.strip()) < 3:
+                raise DomainError("A reason is required to place onboarding on hold")
             user.investment_ticket_ref = f"CAPEX-{self.clock().year}-{uuid4().hex[:12].upper()}"
             self.record(user, actor, "HARDWARE_CHECK_FAILED", S.ON_HOLD_HARDWARE, payload.comment)
             self.notify(user, self.staff(Role.HR) + [self.manager(user)], NT.ACTION_REQUIRED, "hold")
         else:
             self.record(user, actor, "HARDWARE_CHECK_PASSED", S.ACCOUNT_PROVISIONED, payload.comment)
-            self.notify(user, self.staff(Role.IT), NT.ACTION_REQUIRED, "ready")
+            self.notify(user, self.staff(Role.IT) + self.staff(Role.HR) + [self.manager(user)], NT.ACTION_REQUIRED, "ready")
+        self.db.flush()
+        return user
+
+    def reject_onboarding(self, it_actor_id, user_id, reason):
+        actor = self.actor(it_actor_id, {Role.IT})
+        comment = reason.strip()
+        if len(comment) < 3:
+            raise DomainError("A reason is required to reject onboarding")
+        user = self.target(user_id, {S.PENDING_IT_CHECK, S.ON_HOLD_HARDWARE, S.ACCOUNT_PROVISIONED})
+        manager = self.manager(user)
+        self.record(user, actor, "ONBOARDING_REJECTED", S.REJECTED, comment)
+        self.notify(user, self.staff(Role.HR) + [manager], NT.ACTION_REQUIRED, "rejected", comment)
         self.db.flush()
         return user
 
@@ -143,13 +164,13 @@ class WorkflowEngine:
         if user.hardware_available is not True:
             raise DomainError("Hardware must be available before activation")
         self.record(user, actor, "ACCOUNT_ACTIVATED", S.ACTIVE)
-        self.notify(user, [manager], NT.SUMMARY, "active")
+        self.notify(user, self.staff(Role.HR) + self.staff(Role.IT) + [manager, user], NT.SUMMARY, "active")
         self.db.flush()
         return user
 
-    def initiate_offboarding(self, hr_actor_id, user_id, departure_date, retention_days):
+    def initiate_offboarding(self, hr_actor_id, user_id, payload):
         actor = self.actor(hr_actor_id, {Role.HR})
-        data = Offboarding(departure_date=departure_date, retention_days=retention_days)
+        data = payload if isinstance(payload, Offboarding) else Offboarding.model_validate(payload)
         user = self.target(user_id, {S.ACTIVE})
         manager = self.manager(user)
         if user.start_date and data.departure_date < user.start_date:
@@ -162,12 +183,34 @@ class WorkflowEngine:
             raise DomainError("Mailbox end date exceeds the supported date range") from None
         user.it_closure_confirmed = False
         user.manager_closure_confirmed = False
-        self.record(user, actor, "OFFBOARDING_STARTED", S.OFFBOARDING_INITIATED)
-        self.record(user, actor, "MAILBOX_MONITORING_STARTED", S.MAILBOX_MONITORING)
-        self.db.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
-        self.notify(user, self.staff(Role.IT) + [manager], NT.ACTION_REQUIRED, "offboard")
+        retention_note = (
+            f"Plan: {data.retention_plan}; durée: {data.retention_days} jours; "
+            f"base légale RGPD: {data.retention_legal_basis}; "
+            f"finalité: {data.retention_purpose}"
+        )
+        self.record(user, actor, "OFFBOARDING_SCHEDULED", S.OFFBOARDING_INITIATED, retention_note)
+        self.notify(user, self.staff(Role.IT) + self.staff(Role.HR) + [manager], NT.ACTION_REQUIRED, "offboard_scheduled")
         self.db.flush()
         return user
+
+    def process_scheduled_offboardings(self, user_id=None, actor_id=None):
+        actor = self.actor(actor_id, {Role.IT, Role.HR}) if actor_id is not None else None
+        if user_id is not None and actor is None:
+            raise DomainError("Forced departure processing requires an authenticated operator", 403, "forbidden")
+        query = select(User).where(User.role == Role.EMPLOYEE, User.status == S.OFFBOARDING_INITIATED)
+        if user_id is not None:
+            query = query.where(User.id == user_id)
+        else:
+            query = query.where(User.departure_date <= self.clock())
+        users = list(self.db.scalars(query.order_by(User.id)))
+        for user in users:
+            manager = self.manager(user)
+            self.record(user, actor, "OFFBOARDING_STARTED", S.MAILBOX_MONITORING,
+                        "Manual demo trigger" if user_id is not None else None)
+            self.db.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
+            self.notify(user, self.staff(Role.IT) + self.staff(Role.HR) + [manager], NT.ACTION_REQUIRED, "offboard")
+        self.db.flush()
+        return users
 
     def trigger_closure_reminders(self, user_id=None, actor_id=None):
         actor = self.actor(actor_id, {Role.IT, Role.HR}) if actor_id is not None else None
@@ -195,7 +238,7 @@ class WorkflowEngine:
         user = self.user(user_id)
         if actor.role == Role.MANAGER and user.manager_id != actor.id:
             raise DomainError("Only the assigned manager may confirm closure", 403, "forbidden")
-        user = self.target(user_id, {S.MAILBOX_MONITORING, S.REMINDER_SENT, S.CLOSED})
+        user = self.target(user_id, {S.REMINDER_SENT, S.CLOSED})
         if user.status == S.CLOSED:
             return user
         field = "it_closure_confirmed" if actor.role == Role.IT else "manager_closure_confirmed"
