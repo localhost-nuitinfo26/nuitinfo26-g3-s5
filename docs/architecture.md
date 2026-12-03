@@ -44,27 +44,32 @@ stateDiagram-v2
     REQUESTED --> PENDING_IT_CHECK: demande RH
     PENDING_IT_CHECK --> ON_HOLD_HARDWARE: IT, materiel absent
     PENDING_IT_CHECK --> ACCOUNT_PROVISIONED: IT, materiel disponible
+    PENDING_IT_CHECK --> REJECTED: IT, motif obligatoire
     ON_HOLD_HARDWARE --> ACCOUNT_PROVISIONED: IT, resolution CAPEX
+    ON_HOLD_HARDWARE --> REJECTED: IT, motif obligatoire
+    ACCOUNT_PROVISIONED --> REJECTED: IT, motif obligatoire
     ACCOUNT_PROVISIONED --> ACTIVE: IT, activation
-    ACTIVE --> MAILBOX_MONITORING: RH, depart
-    MAILBOX_MONITORING --> REMINDER_SENT: echeance ou rappel demo
-    MAILBOX_MONITORING --> CLOSED: deux confirmations
+    ACTIVE --> OFFBOARDING_INITIATED: RH, depart
+    OFFBOARDING_INITIATED --> MAILBOX_MONITORING: date cible, job
+    MAILBOX_MONITORING --> REMINDER_SENT: rappel a J-3 ou moins
     REMINDER_SENT --> CLOSED: deux confirmations
     CLOSED --> [*]
 ```
 
-`REQUESTED` est transitoire dans la transaction de création ; l’API renvoie `PENDING_IT_CHECK`. `OFFBOARDING_INITIATED` figure dans l’énumération mais n’est pas utilisé par le moteur actuel. Une première confirmation change un indicateur et ajoute une trace, sans changer nécessairement l’état du dossier. La deuxième confirmation déclenche `CLOSED`.
+`REQUESTED` est transitoire dans la transaction de création ; l’API renvoie `PENDING_IT_CHECK`. Le matériel accepté mène à `ACCOUNT_PROVISIONED` ; l’IT peut aussi refuser avec un motif obligatoire, ou placer la demande en pause avec le motif matériel. `OFFBOARDING_INITIATED` reste l’état du dossier jusqu’à la date de départ. Le job périodique passe ensuite à `MAILBOX_MONITORING` et révoque les sessions. Le rappel préalable fait passer à `REMINDER_SENT`; avant cela, les confirmations de clôture sont refusées. Une première confirmation ajoute une trace, sans changer nécessairement l’état du dossier. La deuxième déclenche `CLOSED`.
 
 ## Étape 4 — Associer traitements, droits et notifications
 
 | Traitement | Acteur | Destinataires et effet |
 | --- | --- | --- |
 | Demande d’arrivée | HR | IT active : action requise |
-| Matériel absent | IT | RH actives et manager affecté : blocage et référence CAPEX |
-| Matériel prêt ou blocage résolu | IT | IT active : compte prêt à activer |
-| Activation | IT | Manager affecté : résumé, identifiant, matériel et date locale |
-| Départ | HR | IT active et manager : date de fin ; sessions employé révoquées immédiatement |
-| Rappel planifié | SYSTEM | IT active et manager : avertissement de clôture |
+| Matériel absent | IT | RH actives et manager affecté : motif, blocage et référence CAPEX |
+| Matériel prêt ou blocage résolu | IT | IT, RH et manager : compte approuvé, prêt à activer |
+| Refus | IT | RH et manager : décision et motif d’audit |
+| Activation | IT | Collaborateur, RH, IT et manager : résumé structuré, identifiant, rôle applicatif et prochaines étapes |
+| Départ planifié | HR | IT, RH et manager : date cible, durée de conservation et finalité/base légale |
+| Départ effectif | SYSTEM | À la date cible : accès révoqué, suivi de conservation démarré |
+| Rappel planifié | SYSTEM | IT active et manager : avertissement avant l’échéance |
 | Rappel forcé en démo | IT ou HR | Même avertissement ; audit avec acteur humain |
 | Confirmation de clôture | IT ou manager affecté | Audit de chaque confirmation ; résumé aux deux parties quand CLOSED |
 
@@ -73,11 +78,11 @@ La sélection des opérateurs IT/RH porte sur tous les comptes actifs du rôle, 
 ## Étape 5 — Lire les traitements automatiques
 
 1. Le planificateur externe lance `send-reminders`.
-2. Le moteur sélectionne les employés `MAILBOX_MONITORING` dont la fin de conservation est au plus tard dans trois jours, y compris les échéances dépassées.
-3. Il passe ces dossiers en `REMINDER_SENT`, ajoute l’audit SYSTEM et les notifications.
-4. La CLI valide la transaction. Un second passage ne sélectionne plus les mêmes dossiers.
+2. Le moteur passe les dossiers `OFFBOARDING_INITIATED` dont la date de départ est atteinte à `MAILBOX_MONITORING`, révoque leurs sessions et notifie les parties.
+3. Il sélectionne les dossiers de suivi dont la fin de conservation est dans trois jours ou moins, y compris les échéances dépassées.
+4. Il passe ces dossiers en `REMINDER_SENT`, ajoute l’audit SYSTEM et les notifications, puis valide la transaction. Un second passage ne renvoie pas les mêmes rappels.
 
-La route de démonstration force la sélection d’un dossier, sans avancer l’horloge ni modifier son échéance. Les confirmations peuvent clôturer un dossier avant sa date de fin : ce comportement suit le périmètre implémenté, et ne constitue pas une politique de conservation externe.
+Les routes de démonstration forcent respectivement la prise d’effet d’un départ et le rappel sans avancer l’horloge ni modifier l’échéance. Le stockage de messagerie étant simulé, aucun fournisseur externe ne supprime les données ; `CLOSED` trace la clôture locale.
 
 ## Étape 6 — Retrouver les scénarios de validation
 

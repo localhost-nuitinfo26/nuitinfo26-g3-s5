@@ -1,5 +1,5 @@
 from flask import g
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import sessionmaker
 
 from .models import Base
@@ -23,6 +23,14 @@ def init_database(app):
     app.extensions["db_session"] = sessionmaker(engine, expire_on_commit=False)
     if app.config["AUTO_CREATE_SCHEMA"]:
         Base.metadata.create_all(engine)
+    if engine.dialect.name == 'sqlite' and inspect(engine).has_table('audit_logs'):
+        with engine.begin() as connection:
+            for operation in ('UPDATE', 'DELETE'):
+                connection.execute(text(
+                    f"CREATE TRIGGER IF NOT EXISTS audit_logs_no_{operation.lower()} "
+                    f"BEFORE {operation} ON audit_logs BEGIN "
+                    "SELECT RAISE(ABORT, 'Audit history is append-only'); END"
+                ))
 
     @app.before_request
     def open_session():

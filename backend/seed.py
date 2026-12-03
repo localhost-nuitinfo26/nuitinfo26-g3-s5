@@ -9,6 +9,7 @@ from sqlalchemy import select
 from werkzeug.security import generate_password_hash
 
 from .models import AuditLog, Role, Status, User, utcnow
+from .schemas import Offboarding
 from .workflow_engine import WorkflowEngine
 
 
@@ -52,8 +53,15 @@ def seed_database(app):
                 workflow.process_it_hardware_check(it.id, user.id, True)
                 workflow.finalize_account_and_notify_manager(it.id, user.id)
             if index == 4:
-                workflow.initiate_offboarding(hr.id, user.id, now - timedelta(days=28), 30)
+                workflow.initiate_offboarding(hr.id, user.id, Offboarding(
+                    departure_date=now - timedelta(days=28), retention_plan="STANDARD", retention_days=30,
+                    retention_legal_basis="6(1)(f)",
+                    retention_purpose="Clôture administrative et continuité opérationnelle de démonstration",
+                ))
+                workflow.process_scheduled_offboardings(user.id, hr.id)
             employees.append(user)
+            db.add(AuditLog(target_user_id=user.id, actor_role='SYSTEM', action='DEMO_USER_CREATED',
+                            new_status=user.status.value, comment='Fictional employee fixture'))
         # An exclusive file prevents accidentally replacing existing credentials.
         path = Path(app.instance_path) / "demo-credentials.json"
         content = {"purpose": "Local demo only; keep this file private", "password": password,

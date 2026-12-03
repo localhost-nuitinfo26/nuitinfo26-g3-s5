@@ -155,14 +155,14 @@ Le schéma initial est disponible dans [schema.sql](schema.sql). `init-db` crée
 ## Comportements métier retenus
 
 - Les dates entrantes doivent inclure un fuseau ou un décalage UTC. Elles sont stockées en UTC et affichées selon le fuseau IANA du destinataire, avec son décalage explicite.
-- `REQUESTED` apparaît comme état précédent dans l’audit initial ; la demande créée est immédiatement en `PENDING_IT_CHECK`. `OFFBOARDING_INITIATED` reste une valeur réservée, car le parcours demandé passe directement à `MAILBOX_MONITORING`.
-- Le contrôle matériel positif et la résolution du blocage produisent `ACCOUNT_PROVISIONED`. Il s’agit du provisionnement du compte local à l’application, sans création dans un annuaire externe.
+- `REQUESTED` apparaît comme état précédent dans l’audit initial ; la demande créée est en `PENDING_IT_CHECK`. L’IT peut accepter les prérequis, mettre en attente avec motif, ou refuser avec motif. Le refus terminal est `REJECTED`.
+- Le contrôle matériel positif et la résolution du blocage produisent `ACCOUNT_PROVISIONED`, affiché comme « approuvé, prêt à activer ». Il s’agit du provisionnement local à l’application, sans création dans un annuaire externe.
 - L’activation autorise la connexion. Pour un compte créé par l’API, l’IT doit aussi lui attribuer un mot de passe avec `set-password` et le transmettre séparément. Aucun mot de passe n’apparaît dans les notifications ou profils JSON.
-- Le lancement du départ révoque immédiatement l’accès, même si `departure_date` est future, conformément au document fourni. Il ne programme pas une révocation différée.
-- Les deux confirmations autorisent la clôture immédiatement, même avant l’échéance. Les confirmations répétées sont sans effet supplémentaire. Seul le manager affecté peut fournir la confirmation manager.
+- Le lancement du départ enregistre `OFFBOARDING_INITIATED`, une date cible et un plan Standard (30 jours) ou Long (90/180/365 jours), avec finalité et fondement de l’article 6(1). L’accès reste ouvert jusqu’à la date cible ; le job `send-reminders` applique alors le départ et révoque les sessions.
+- Le rappel pré-clôture est envoyé à trois jours ou moins de la fin de conservation. Aucune confirmation de clôture n’est acceptée avant ce rappel. Les deux confirmations sont nécessaires ; les répétitions sont idempotentes. Seul le manager affecté peut fournir la confirmation manager.
 - L’archivage de la messagerie est **local** : `mailbox_archived_at` marque l’opération dans le dossier. Aucune boîte Microsoft 365, Google Workspace ou autre n’est archivée réellement. La délégation et le suivi sont représentés par l’affectation du manager et les notifications.
 - Les notifications sont persistées en base pour consultation par le frontend ; aucun e-mail externe n’est envoyé.
-- La route de démonstration force un rappel sans modifier la date de fin ni l’horloge système. Elle est réservée à IT/RH et désactivée hors mode démo.
+- Les routes de démonstration peuvent forcer la prise d’effet d’un départ ou un rappel sans modifier la date de fin ni l’horloge système. Elles sont réservées à IT/RH et désactivées hors mode démo.
 
 ## Organisation et validation
 

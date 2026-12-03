@@ -13,7 +13,9 @@ La documentation du backend est centralisée dans ce dossier. Les commandes s’
 7. Examiner [le MPD](MPD.md) et [le schéma SQL](schema.sql) pour le stockage SQLite, les index et les contraintes.
 8. Lire [l’architecture et les traitements](architecture.md) pour les responsabilités des modules et les transitions.
 9. Suivre [l’exploitation et la validation](exploitation.md) pour le déploiement, les rappels, les sauvegardes et les tests.
-10. Utiliser [le guide de l’interface](interface.md) pour les parcours visuels et [le dossier d’accessibilité](accessibilite.md) pour les contrôles, preuves et validations manuelles.
+10. Utiliser [le guide de l’interface](interface.md) pour les parcours visuels, [le dossier d’accessibilité](accessibilite.md) pour les contrôles et [les choix de conception](choix-conception.md) pour la justification du workflow, de la rétention et de l’accessibilité.
+
+Les résultats de la vérification du 3 décembre 2026 sont conservés dans [verification-accessibilite.json](verification-accessibilite.json), avec les [captures de l’interface](captures/dossier-desktop.png).
 
 ## Sources de vérité
 

@@ -18,6 +18,15 @@ def hash_token(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def can_authenticate(user, now=None):
+    now = now or utcnow()
+    return user.status == Status.ACTIVE or (
+        user.status == Status.OFFBOARDING_INITIATED
+        and user.departure_date is not None
+        and user.departure_date > now
+    )
+
+
 def authenticated(func):
     @wraps(func)
     def wrapper(*args, **kwargs):
@@ -29,7 +38,7 @@ def authenticated(func):
         if session is None or session.expires_at <= utcnow():
             raise DomainError("Invalid or expired session", 401, "unauthorized")
         user = g.db.get(User, session.user_id)
-        if not user or user.status != Status.ACTIVE:
+        if not user or not can_authenticate(user):
             raise DomainError("Account is not active", 403, "inactive_account")
         g.actor = user
         g.auth_session = session
@@ -55,7 +64,7 @@ def login(email, password):
     g.db.commit()
     user = g.db.scalar(select(User).where(User.email == email))
     valid = check_password_hash(user.password_hash if user and user.password_hash else DUMMY_HASH, password)
-    if not user or not valid or user.status != Status.ACTIVE:
+    if not user or not valid or not can_authenticate(user, now):
         raise DomainError("Invalid credentials or inactive account", 401, "unauthorized")
     token = secrets.token_urlsafe(48)
     expires = now + timedelta(hours=8)

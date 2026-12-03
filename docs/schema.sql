@@ -46,7 +46,7 @@ CREATE TABLE users (
 	UNIQUE (email), 
 	CONSTRAINT role CHECK (role IN ('HR', 'IT', 'MANAGER', 'EMPLOYEE')), 
 	FOREIGN KEY(manager_id) REFERENCES users (id), 
-	CONSTRAINT status CHECK (status IN ('REQUESTED', 'PENDING_IT_CHECK', 'ON_HOLD_HARDWARE', 'ACCOUNT_PROVISIONED', 'ACTIVE', 'OFFBOARDING_INITIATED', 'MAILBOX_MONITORING', 'REMINDER_SENT', 'CLOSED')), 
+	CONSTRAINT status CHECK (status IN ('REQUESTED', 'PENDING_IT_CHECK', 'ON_HOLD_HARDWARE', 'ACCOUNT_PROVISIONED', 'ACTIVE', 'REJECTED', 'OFFBOARDING_INITIATED', 'MAILBOX_MONITORING', 'REMINDER_SENT', 'CLOSED')),
 	UNIQUE (investment_ticket_ref)
 );
 
@@ -101,3 +101,7 @@ CREATE TABLE notifications (
 CREATE INDEX ix_notifications_inbox ON notifications (recipient_id, is_read, id);
 
 CREATE INDEX ix_notifications_target_user_id ON notifications (target_user_id);
+
+CREATE TRIGGER IF NOT EXISTS audit_logs_no_update BEFORE UPDATE ON audit_logs BEGIN SELECT RAISE(ABORT, 'Audit history is append-only'); END;
+
+CREATE TRIGGER IF NOT EXISTS audit_logs_no_delete BEFORE DELETE ON audit_logs BEGIN SELECT RAISE(ABORT, 'Audit history is append-only'); END;

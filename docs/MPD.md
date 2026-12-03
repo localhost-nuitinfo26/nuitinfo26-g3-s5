@@ -62,7 +62,7 @@ Les index automatiques associés aux clés et contraintes d’unicité ne sont p
 | Fin de suivi = départ + durée | WorkflowEngine ; pas de colonne SQL calculée |
 | Identité de l’acteur | Authentification de la route |
 | Chronologie des événements | Dates UTC et ordre timestamp, id ; pas de trigger SQL |
-| Audit non modifiable par l’API | Absence de routes d’édition ; pas d’immutabilité SQL |
+| Audit sans modification ni suppression | Absence de routes d’édition ; triggers SQLite interdisant UPDATE et DELETE |
 
 ## Étape 5 — Comprendre les transactions
 
@@ -80,6 +80,6 @@ Une mise à jour d’utilisateur utilise sa version courante. Une version devenu
 4. Avant toute évolution de modèle, sauvegarder la base, écrire une migration versionnée et la vérifier sur une copie.
 5. Mettre à jour ensemble modèle ORM, export SQL, MLD et dictionnaire. Le projet ne fournit actuellement aucun moteur de migration.
 
-L’export SQL ne contient ni données de démonstration, ni mots de passe, ni valeurs DEFAULT serveur. Les paramètres WAL et busy_timeout relèvent de [database.py](../backend/database.py), pas du fichier exporté.
+L’export SQL ne contient ni données de démonstration, ni mots de passe, ni valeurs DEFAULT serveur. Il inclut les triggers `audit_logs_no_update` et `audit_logs_no_delete`. La création ORM les installe, et le démarrage les ajoute aussi aux bases existantes sans changer leurs lignes. Les paramètres WAL et busy_timeout relèvent de [database.py](../backend/database.py), pas du fichier exporté.
 
 Suite : [architecture](architecture.md) · [Sommaire](README.md).

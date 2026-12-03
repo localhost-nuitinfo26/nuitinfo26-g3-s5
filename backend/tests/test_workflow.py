@@ -5,6 +5,7 @@ from pathlib import Path
 
 from sqlalchemy import func, select, text
 from sqlalchemy.orm.exc import StaleDataError
+from sqlalchemy.exc import IntegrityError
 
 from backend.app import create_app
 from backend.models import AuditLog, AuthSession, Notification, NotificationType, Status, User, utcnow
@@ -47,6 +48,14 @@ class WorkflowTests(unittest.TestCase):
         data.update(overrides)
         return data
 
+    def offboarding(self, departure_date=None, **overrides):
+        data = {"departure_date": departure_date or utcnow().isoformat(),
+                "retention_plan": "STANDARD", "retention_days": 30,
+                "retention_legal_basis": "6(1)(f)",
+                "retention_purpose": "Continuité opérationnelle et clôture administrative"}
+        data.update(overrides)
+        return data
+
     def test_seed_is_idempotent_and_matches_spec(self):
         self.assertFalse(seed_database(self.app))
         with self.sessions() as db:
@@ -70,15 +79,20 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(response.json["status"], "ACTIVE")
         with self.sessions() as db:
             summary = db.scalar(select(Notification).where(Notification.target_user_id == user_id,
+                                                           Notification.recipient_id == 4,
                                                            Notification.type == NotificationType.SUMMARY))
             self.assertEqual(summary.recipient_id, 4)
             self.assertIn("03:00 EST (-0500)", summary.message)
             self.assertIn("new@example.com", summary.message)
+            self.assertIn("EMPLOYEE", summary.message)
+            self.assertIn("Next steps", summary.message)
             self.assertNotIn(self.password, summary.message)
-        response = self.post(path + "/offboard", "hr@example.com", {
-            "departure_date": "2026-12-01T10:00:00Z", "retention_days": 30})
+        response = self.post(path + "/offboard", "hr@example.com", self.offboarding("2026-12-04T10:00:00Z"))
         self.assertEqual(response.status_code, 200, response.json)
-        self.assertEqual(response.json["mailbox_end_date"], "2026-12-31T10:00:00+00:00")
+        self.assertEqual(response.json["status"], "OFFBOARDING_INITIATED")
+        self.assertEqual(response.json["mailbox_end_date"], "2027-01-03T10:00:00+00:00")
+        self.assertTrue(self.post(path + "/simulate-departure").json["triggered"])
+        self.assertEqual(self.post(path + "/confirm-closure").status_code, 400)
         response = self.post(path + "/simulate-reminder")
         self.assertTrue(response.json["triggered"])
         self.assertFalse(self.post(path + "/simulate-reminder").json["triggered"])
@@ -94,7 +108,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(timeline["pending_actions"], [])
         self.assertEqual([log["action"] for log in timeline["audit_logs"]], [
             "ONBOARDING_REQUESTED", "HARDWARE_CHECK_FAILED", "CAPEX_APPROVED", "ACCOUNT_ACTIVATED",
-            "OFFBOARDING_STARTED", "CLOSURE_REMINDER_TRIGGERED", "IT_CLOSURE_CONFIRMED",
+            "OFFBOARDING_SCHEDULED", "OFFBOARDING_STARTED", "CLOSURE_REMINDER_TRIGGERED", "IT_CLOSURE_CONFIRMED",
             "MANAGER_CLOSURE_CONFIRMED", "ACCOUNT_CLOSED"])
         with self.sessions() as db:
             notices = list(db.scalars(select(Notification).where(Notification.target_user_id == user_id,
@@ -137,10 +151,41 @@ class WorkflowTests(unittest.TestCase):
     def test_duplicate_email_case_insensitive(self):
         self.assertEqual(self.post("/workflow/onboard", "hr@example.com", self.employee(email="HR@EXAMPLE.COM")).status_code, 400)
 
+    def test_onboarding_rejection_requires_reason_and_is_visible_to_requester(self):
+        created = self.post("/workflow/onboard", "hr@example.com", self.employee())
+        user_id = created.json["id"]
+        path = f"/workflow/{user_id}/reject"
+        self.assertEqual(self.post(path, data={"reason": "  "}).status_code, 400)
+        response = self.post(path, data={"reason": "Role request is outside the approved access policy"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json["status"], "REJECTED")
+        timeline = self.client.get(f"/api/users/{user_id}/timeline", headers=self.headers("hr@example.com")).json
+        rejection = timeline["audit_logs"][-1]
+        self.assertEqual(rejection["action"], "ONBOARDING_REJECTED")
+        self.assertEqual(rejection["comment"], "Role request is outside the approved access policy")
+        notice = self.client.get("/api/notifications/1", headers=self.headers("hr@example.com")).json
+        self.assertTrue(any("outside the approved access policy" in item["message"] for item in notice))
+
+    def test_offboarding_retention_plan_requires_approved_duration_and_legal_basis(self):
+        path = "/workflow/7/offboard"
+        self.assertEqual(self.post(path, "hr@example.com", self.offboarding(
+            retention_plan="STANDARD", retention_days=90)).status_code, 400)
+        self.assertEqual(self.post(path, "hr@example.com", self.offboarding(
+            retention_plan="LONG", retention_days=365, retention_purpose="Legal retention and dispute handling")).status_code, 200)
+        with self.sessions() as db:
+            log = db.scalar(select(AuditLog).where(
+                AuditLog.target_user_id == 7, AuditLog.action == "OFFBOARDING_SCHEDULED"))
+            self.assertIn("6(1)(f)", log.comment)
+            self.assertIn("365 jours", log.comment)
+            self.assertIn("Legal retention and dispute handling", log.comment)
+
     def test_employee_sessions_revoked_at_departure(self):
         employee_headers = self.headers("employee3@example.com")
-        response = self.post("/workflow/7/offboard", "hr@example.com", {"departure_date": utcnow().isoformat(), "retention_days": 30})
+        response = self.post("/workflow/7/offboard", "hr@example.com",
+                             self.offboarding((utcnow() + timedelta(days=1)).isoformat()))
         self.assertEqual(response.status_code, 200, response.json)
+        self.assertEqual(self.client.get("/api/auth/me", headers=employee_headers).status_code, 200)
+        self.assertTrue(self.post("/workflow/7/simulate-departure").json["triggered"])
         self.assertEqual(self.client.get("/api/auth/me", headers=employee_headers).status_code, 401)
         self.assertEqual(self.client.post("/api/auth/login", json={"email": "employee3@example.com", "password": self.password}).status_code, 401)
         with self.sessions() as db:
@@ -194,6 +239,9 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("0 user(s)", runner.invoke(args=["send-reminders"]).output)
 
     def test_optimistic_lock_prevents_lost_confirmation(self):
+        with self.sessions() as db:
+            db.get(User, 8).status = Status.REMINDER_SENT
+            db.commit()
         with self.sessions() as first, self.sessions() as second:
             a = first.get(User, 8)
             b = second.get(User, 8)
@@ -236,8 +284,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("error", response.json)
         self.assertEqual(self.client.post("/api/workflow/onboard", json=[], headers=headers).status_code, 400)
-        self.assertEqual(self.post("/workflow/7/offboard", "hr@example.com", {
-            "departure_date": "2026-12-01T12:00:00Z", "retention_days": -1}).status_code, 400)
+        self.assertEqual(self.post("/workflow/7/offboard", "hr@example.com",
+                                   self.offboarding("2026-12-01T12:00:00Z", retention_days=-1)).status_code, 400)
 
     def test_local_dates_handle_daylight_saving(self):
         with self.sessions() as db:
@@ -251,7 +299,7 @@ class WorkflowTests(unittest.TestCase):
         with self.sessions() as db:
             db.get(User, 3).status = Status.CLOSED
             db.commit()
-        response = self.post("/workflow/5/hardware-check", data={"is_available": False})
+        response = self.post("/workflow/5/hardware-check", data={"is_available": False, "comment": "Laptop is unavailable"})
         self.assertEqual(response.status_code, 400)
         with self.sessions() as db:
             user = db.get(User, 5)
@@ -278,8 +326,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.client.post("/api/auth/login", json={"email": "new.it@example.com", "password": new_password}).status_code, 200)
 
     def test_retention_overflow_is_validation_error_and_atomic(self):
-        result = self.post("/workflow/7/offboard", "hr@example.com", {
-            "departure_date": "9999-12-31T00:00:00Z", "retention_days": 30})
+        result = self.post("/workflow/7/offboard", "hr@example.com", self.offboarding("9999-12-31T00:00:00Z"))
         self.assertEqual(result.status_code, 400, result.json)
         with self.sessions() as db:
             user = db.get(User, 7)
@@ -293,7 +340,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn('id="main"', response.get_data(as_text=True))
         self.assertIn("frame-ancestors 'none'", response.headers['Content-Security-Policy'])
         for path in ['/static/app.css', '/static/app.js', '/static/i18n.js']:
-            self.assertEqual(self.client.get(path).status_code, 200)
+            with self.client.get(path) as asset_response:
+                self.assertEqual(asset_response.status_code, 200)
 
     def test_session_extension_requires_auth_and_preserves_revocation(self):
         self.assertEqual(self.client.post('/api/auth/refresh', json={}).status_code, 401)
@@ -305,8 +353,57 @@ class WorkflowTests(unittest.TestCase):
         response = self.client.post('/api/auth/refresh', json={}, headers=headers)
         self.assertEqual(response.status_code, 200)
         self.assertGreater(datetime.fromisoformat(response.json['expires_at']), utcnow() + timedelta(hours=7))
-        self.post('/workflow/7/offboard', 'hr@example.com', {'departure_date': utcnow().isoformat(), 'retention_days': 30})
+        self.post('/workflow/7/offboard', 'hr@example.com',
+                  self.offboarding((utcnow() + timedelta(days=1)).isoformat()))
+        self.assertEqual(self.client.post('/api/auth/refresh', json={}, headers=headers).status_code, 200)
+        self.post('/workflow/7/simulate-departure')
         self.assertEqual(self.client.post('/api/auth/refresh', json={}, headers=headers).status_code, 401)
+
+    def test_demo_actor_switch_is_guarded_and_returns_real_scoped_session(self):
+        headers = self.headers('hr@example.com')
+        response = self.client.post('/api/demo/switch-actor', json={'email':'manager.us@example.com'}, headers=headers)
+        self.assertEqual(response.status_code, 200, response.json)
+        manager_headers = {'Authorization': 'Bearer ' + response.json['access_token']}
+        self.assertEqual(response.json['user']['preferred_language'], 'EN')
+        visible = self.client.get('/api/users', headers=manager_headers).json
+        self.assertEqual({u['id'] for u in visible}, {4,6,8})
+        self.assertEqual(self.client.post('/api/demo/switch-actor', json={'email':'employee3@example.com'}, headers=headers).status_code, 200)
+        self.assertEqual(self.client.post('/api/demo/switch-actor', json={'email':'unknown@example.com'}, headers=headers).status_code, 403)
+        self.app.config['DEMO_MODE'] = False
+        self.assertEqual(self.client.post('/api/demo/switch-actor', json={'email':'it@example.com'}, headers=headers).status_code, 403)
+        self.assertNotIn('id="actor-switch"', self.client.get('/').get_data(as_text=True))
+
+    def test_audit_cannot_be_updated_or_deleted_through_sql(self):
+        for statement in ["UPDATE audit_logs SET comment='changed'", 'DELETE FROM audit_logs']:
+            with self.sessions() as db:
+                with self.assertRaises(IntegrityError):
+                    db.execute(text(statement))
+                    db.commit()
+                db.rollback()
+
+    def test_offboarding_records_both_stages_in_order(self):
+        response = self.post('/workflow/7/offboard','hr@example.com',self.offboarding())
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.json['status'], 'OFFBOARDING_INITIATED')
+        effective = self.post('/workflow/7/simulate-departure')
+        self.assertEqual(effective.json['user']['status'], 'MAILBOX_MONITORING')
+        with self.sessions() as db:
+            events=list(db.scalars(select(AuditLog).where(AuditLog.target_user_id==7).order_by(AuditLog.id.desc()).limit(2)))
+            self.assertEqual([event.action for event in reversed(events)], ['OFFBOARDING_SCHEDULED','OFFBOARDING_STARTED'])
+
+    def test_scheduled_departure_waits_for_target_date(self):
+        target = utcnow() + timedelta(days=1)
+        with self.sessions() as db:
+            workflow = WorkflowEngine(db, clock=lambda: target - timedelta(hours=1))
+            user = workflow.initiate_offboarding(1, 7, self.offboarding(target.isoformat()))
+            db.commit()
+            self.assertEqual(user.status, Status.OFFBOARDING_INITIATED)
+            self.assertEqual(workflow.process_scheduled_offboardings(), [])
+            user = db.get(User, 7)
+            self.assertEqual(user.status, Status.OFFBOARDING_INITIATED)
+            workflow.clock = lambda: target + timedelta(seconds=1)
+            self.assertEqual([row.id for row in workflow.process_scheduled_offboardings()], [7])
+            self.assertEqual(db.get(User, 7).status, Status.MAILBOX_MONITORING)
 
 
 if __name__ == "__main__":

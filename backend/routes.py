@@ -4,10 +4,11 @@ from enum import Enum
 from flask import Blueprint, current_app, g, jsonify, request
 from sqlalchemy import select
 
-from .auth import authenticated, login
+import secrets
+from .auth import authenticated, hash_token, login
 from .errors import DomainError
-from .models import AuditLog, Notification, Role, Status, User, utcnow
-from .schemas import Comment, EmployeeData, HardwareCheck, Login, Offboarding, Pagination, Payload
+from .models import AuditLog, AuthSession, Notification, Role, Status, User, utcnow
+from .schemas import Comment, DemoActor, EmployeeData, HardwareCheck, Login, Offboarding, Pagination, Payload, Rejection
 from .workflow_engine import WorkflowEngine
 
 
@@ -47,12 +48,12 @@ def visible(user):
 
 def pending_actions(user):
     actions = {
-        Status.PENDING_IT_CHECK: [(Role.IT, "hardware-check")],
-        Status.ON_HOLD_HARDWARE: [(Role.IT, "resolve-hardware")],
-        Status.ACCOUNT_PROVISIONED: [(Role.IT, "activate")],
+        Status.PENDING_IT_CHECK: [(Role.IT, "hardware-check"), (Role.IT, "reject")],
+        Status.ON_HOLD_HARDWARE: [(Role.IT, "resolve-hardware"), (Role.IT, "reject")],
+        Status.ACCOUNT_PROVISIONED: [(Role.IT, "activate"), (Role.IT, "reject")],
         Status.ACTIVE: [(Role.HR, "offboard")],
     }.get(user.status, []) if user.role == Role.EMPLOYEE else []
-    if user.status in {Status.MAILBOX_MONITORING, Status.REMINDER_SENT}:
+    if user.status == Status.REMINDER_SENT:
         if not user.it_closure_confirmed:
             actions.append((Role.IT, "confirm-closure"))
         if not user.manager_closure_confirmed:
@@ -102,6 +103,48 @@ def refresh_session():
     g.auth_session.expires_at = utcnow() + timedelta(hours=8)
     g.db.commit()
     return {"expires_at": g.auth_session.expires_at.isoformat()}
+
+
+@api.post("/demo/switch-actor")
+@authenticated
+def switch_demo_actor():
+    if not current_app.config['DEMO_MODE']:
+        raise DomainError('Demo endpoint is disabled', 403, 'demo_disabled')
+    choices = {'hr@example.com', 'it@example.com', 'manager.de@example.com',
+               'manager.us@example.com', 'employee3@example.com'}
+    data = body(DemoActor)
+    email = str(data.email).lower()
+    def seeded_demo_user(user):
+        if not user:
+            return False
+        if g.db.scalar(select(AuditLog.id).where(
+                AuditLog.target_user_id == user.id, AuditLog.action == 'DEMO_USER_CREATED')):
+            return True
+        # Compatibility with the original seed, where employee provenance was
+        # recorded through the seeded HR actor rather than a second seed event.
+        if user.email != 'employee3@example.com' or user.role != Role.EMPLOYEE:
+            return False
+        hr = g.db.scalar(select(User).where(User.email == 'hr@example.com', User.role == Role.HR))
+        return bool(hr and g.db.scalar(select(AuditLog.id).where(
+            AuditLog.target_user_id == hr.id, AuditLog.action == 'DEMO_USER_CREATED'))
+            and g.db.scalar(select(AuditLog.id).where(AuditLog.target_user_id == user.id,
+                AuditLog.action == 'ONBOARDING_REQUESTED', AuditLog.actor_id == hr.id)))
+    source_is_demo = seeded_demo_user(g.actor)
+    target = g.db.scalar(select(User).where(User.email == email))
+    target_is_demo = seeded_demo_user(target)
+    if g.actor.email not in choices or not source_is_demo or email not in choices or not target_is_demo:
+        raise DomainError('Only seeded demo accounts may switch actors', 403, 'forbidden')
+    if target.status != Status.ACTIVE:
+        raise DomainError('Demo account is not active', 403, 'inactive_account')
+    token = secrets.token_urlsafe(48)
+    expires = utcnow() + timedelta(hours=8)
+    g.db.add(AuthSession(token_hash=hash_token(token), user_id=target.id, expires_at=expires))
+    g.db.add(AuditLog(target_user_id=target.id, actor_id=g.actor.id, actor_role=g.actor.role.value,
+                    action='DEMO_ACTOR_SWITCHED', previous_status=target.status.value,
+                    new_status=target.status.value, comment='Explicit jury demo actor switch'))
+    g.db.commit()
+    return {'access_token': token, 'token_type': 'Bearer', 'expires_at': expires.isoformat(),
+            'user': serialize(target)}
 
 
 @api.get("/users")
@@ -159,6 +202,13 @@ def resolve(user_id):
     return save(engine().resolve_hardware_hold(g.actor.id, user_id, body(Comment).comment))
 
 
+@api.post("/workflow/<int:user_id>/reject")
+@authenticated
+def reject(user_id):
+    data = body(Rejection)
+    return save(engine().reject_onboarding(g.actor.id, user_id, data.reason))
+
+
 @api.post("/workflow/<int:user_id>/activate")
 @authenticated
 def activate(user_id):
@@ -170,7 +220,19 @@ def activate(user_id):
 @authenticated
 def offboard(user_id):
     data = body(Offboarding)
-    return save(engine().initiate_offboarding(g.actor.id, user_id, data.departure_date, data.retention_days))
+    return save(engine().initiate_offboarding(g.actor.id, user_id, data))
+
+
+@api.post("/workflow/<int:user_id>/simulate-departure")
+@authenticated
+def simulate_departure(user_id):
+    if not current_app.config["DEMO_MODE"]:
+        raise DomainError("Demo endpoint is disabled", 403, "demo_disabled")
+    body(Payload)
+    workflow = engine()
+    changed = workflow.process_scheduled_offboardings(user_id, g.actor.id)
+    g.db.commit()
+    return {"triggered": bool(changed), "user": serialize(workflow.user(user_id))}
 
 
 @api.post("/workflow/<int:user_id>/simulate-reminder")

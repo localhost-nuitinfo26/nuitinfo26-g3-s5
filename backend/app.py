@@ -7,6 +7,7 @@ from flask import Flask, g, jsonify, render_template
 from flask_cors import CORS
 from pydantic import ValidationError
 from sqlalchemy import delete, select
+from sqlalchemy.schema import CreateIndex, CreateTable
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm.exc import StaleDataError
 from werkzeug.exceptions import HTTPException
@@ -121,15 +122,61 @@ def create_app(config=None):
 
     @app.cli.command("send-reminders")
     def send_reminders():
-        """Process due and overdue mailbox reminders once; safe to schedule repeatedly."""
+        """Process scheduled departures and due mailbox reminders; safe to repeat."""
         with app.extensions["db_session"]() as db:
             try:
-                users = WorkflowEngine(db).trigger_closure_reminders()
+                workflow = WorkflowEngine(db)
+                departures = workflow.process_scheduled_offboardings()
+                reminders = workflow.trigger_closure_reminders()
                 db.commit()
             except (StaleDataError, OperationalError) as error:
                 db.rollback()
                 raise click.ClickException("Concurrent update or database busy; retry this job.") from error
-            click.echo(f"Reminders sent for {len(users)} user(s).")
+            click.echo(f"Departures processed: {len(departures)}; reminders sent for {len(reminders)} user(s).")
+
+    @app.cli.command("migrate-rejected-status")
+    def migrate_rejected_status():
+        """Add REJECTED to the SQLite status constraint without changing existing data."""
+        engine = app.extensions["db_engine"]
+        if engine.dialect.name != "sqlite":
+            raise click.ClickException("This migration currently supports SQLite only.")
+        users_table = User.__table__
+        with engine.connect() as connection:
+            definition = connection.exec_driver_sql(
+                "SELECT sql FROM sqlite_master WHERE type='table' AND name='users'"
+            ).scalar_one_or_none()
+            if definition is None:
+                raise click.ClickException("The users table does not exist; initialize the schema first.")
+            if "'REJECTED'" in definition:
+                click.echo("REJECTED status is already supported.")
+                return
+            connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+            connection.commit()
+            try:
+                connection.exec_driver_sql("BEGIN IMMEDIATE")
+                create_sql = str(CreateTable(users_table).compile(engine)).replace(
+                    "CREATE TABLE users", "CREATE TABLE users_status_migration", 1
+                )
+                connection.exec_driver_sql(create_sql)
+                columns = ", ".join(column.name for column in users_table.columns)
+                connection.exec_driver_sql(
+                    f"INSERT INTO users_status_migration ({columns}) SELECT {columns} FROM users"
+                )
+                connection.exec_driver_sql("DROP TABLE users")
+                connection.exec_driver_sql("ALTER TABLE users_status_migration RENAME TO users")
+                for index in users_table.indexes:
+                    connection.exec_driver_sql(str(CreateIndex(index).compile(engine)))
+                violations = connection.exec_driver_sql("PRAGMA foreign_key_check").fetchall()
+                if violations:
+                    raise click.ClickException("Migration would leave invalid foreign-key references.")
+                connection.commit()
+            except Exception:
+                connection.rollback()
+                raise
+            finally:
+                connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+                connection.commit()
+        click.echo("REJECTED status migration complete.")
 
     @app.cli.command("create-staff")
     @click.option("--email", required=True)
