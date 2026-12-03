@@ -11,10 +11,14 @@
 <body data-demo="{{ 'true' if demo_mode else 'false' }}">
   <a class="skip-link" href="#main" data-i18n="skip">Aller au contenu principal</a>
   <header class="topbar">
-    <a class="brand" href="#" data-action="home" aria-label="Parcours — Accueil">
-      <span class="brand-mark" aria-hidden="true">p<span>.</span></span>
-      <span>parcours<span class="brand-sub">FLÄKTGROUP</span></span>
+    <a class="brand" href="#" data-action="home" aria-label="Gestion des parcours — Accueil">
+      <span class="brand-mark" aria-hidden="true">P<span>G</span></span>
+      <span>Parcours<span class="brand-sub">GESTION IAM & RH</span></span>
     </a>
+    <form class="global-search" id="global-search-form" role="search">
+      <label for="global-search">Recherche globale</label>
+      <input id="global-search" type="search" placeholder="Collaborateur, e-mail, dossier…" autocomplete="off">
+    </form>
     <div class="top-tools">
       {% if demo_mode %}<div id="actor-control" class="actor-control" hidden><label for="actor-switch" data-i18n="demoActor">Acteur de démonstration</label><select id="actor-switch"><option value="hr@example.com">RH · France</option><option value="it@example.com">IT · France</option><option value="manager.de@example.com">Manager · Germany · EN</option><option value="manager.us@example.com">Manager · USA · EN</option><option value="employee3@example.com">Collaborateur · France</option></select></div>{% endif %}
       <button type="button" id="notification-bell" data-action="notification-drawer" hidden><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M9 21h6"/></svg><span data-i18n="notifications">Notifications</span><span id="bell-count" class="count">0</span></button>
@@ -26,11 +30,13 @@
   </header>
   <div class="app-layout">
     <aside id="sidebar" hidden>
-      <p class="nav-label" data-i18n="workspace">ESPACE DE TRAVAIL</p>
+      <p class="nav-label" data-i18n="workspace">GESTION TECHNIQUE</p>
       <nav aria-label="Navigation principale" data-i18n-aria="navigation">
-        <button type="button" data-action="dashboard" aria-current="page"><span aria-hidden="true">▦</span><span data-i18n="cases">Dossiers</span></button>
+        <button type="button" data-action="dashboard" aria-current="page"><span aria-hidden="true">▦</span><span>Tableau de bord</span></button>
+        <button type="button" data-action="dashboard"><span aria-hidden="true">◎</span><span>Collaborateurs</span></button>
         <button type="button" data-action="notifications"><span aria-hidden="true">◉</span><span data-i18n="notifications">Notifications</span><span id="unread-count" class="count">0</span></button>
-        <button type="button" data-action="help"><span aria-hidden="true">?</span><span data-i18n="guide">Guide des parcours</span></button>
+        <button type="button" data-action="help"><span aria-hidden="true">?</span><span data-i18n="guide">Documentation</span></button>
+        <button type="button" data-action="preferences"><span aria-hidden="true">⚙</span><span>Paramètres d'affichage</span></button>
       </nav>
       <div class="sidebar-note"><span class="small-label" data-i18n="sharedGoal">UN PARCOURS PARTAGÉ</span><p data-i18n="sidebarNote">La bonne action, à la bonne personne, au bon moment.</p><div class="role-chips" aria-hidden="true"><span>RH</span><span>IT</span><span>Manager</span></div></div>
       <div id="identity" class="identity"></div>
