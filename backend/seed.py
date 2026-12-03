@@ -54,6 +54,8 @@ def seed_database(app):
             if index == 4:
                 workflow.initiate_offboarding(hr.id, user.id, now - timedelta(days=28), 30)
             employees.append(user)
+            db.add(AuditLog(target_user_id=user.id, actor_role='SYSTEM', action='DEMO_USER_CREATED',
+                            new_status=user.status.value, comment='Fictional employee fixture'))
         # An exclusive file prevents accidentally replacing existing credentials.
         path = Path(app.instance_path) / "demo-credentials.json"
         content = {"purpose": "Local demo only; keep this file private", "password": password,

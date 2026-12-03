@@ -5,6 +5,7 @@ from pathlib import Path
 
 from sqlalchemy import func, select, text
 from sqlalchemy.orm.exc import StaleDataError
+from sqlalchemy.exc import IntegrityError
 
 from backend.app import create_app
 from backend.models import AuditLog, AuthSession, Notification, NotificationType, Status, User, utcnow
@@ -94,7 +95,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(timeline["pending_actions"], [])
         self.assertEqual([log["action"] for log in timeline["audit_logs"]], [
             "ONBOARDING_REQUESTED", "HARDWARE_CHECK_FAILED", "CAPEX_APPROVED", "ACCOUNT_ACTIVATED",
-            "OFFBOARDING_STARTED", "CLOSURE_REMINDER_TRIGGERED", "IT_CLOSURE_CONFIRMED",
+            "OFFBOARDING_STARTED", "MAILBOX_MONITORING_STARTED", "CLOSURE_REMINDER_TRIGGERED", "IT_CLOSURE_CONFIRMED",
             "MANAGER_CLOSURE_CONFIRMED", "ACCOUNT_CLOSED"])
         with self.sessions() as db:
             notices = list(db.scalars(select(Notification).where(Notification.target_user_id == user_id,
@@ -293,7 +294,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn('id="main"', response.get_data(as_text=True))
         self.assertIn("frame-ancestors 'none'", response.headers['Content-Security-Policy'])
         for path in ['/static/app.css', '/static/app.js', '/static/i18n.js']:
-            self.assertEqual(self.client.get(path).status_code, 200)
+            with self.client.get(path) as asset_response:
+                self.assertEqual(asset_response.status_code, 200)
 
     def test_session_extension_requires_auth_and_preserves_revocation(self):
         self.assertEqual(self.client.post('/api/auth/refresh', json={}).status_code, 401)
@@ -307,6 +309,35 @@ class WorkflowTests(unittest.TestCase):
         self.assertGreater(datetime.fromisoformat(response.json['expires_at']), utcnow() + timedelta(hours=7))
         self.post('/workflow/7/offboard', 'hr@example.com', {'departure_date': utcnow().isoformat(), 'retention_days': 30})
         self.assertEqual(self.client.post('/api/auth/refresh', json={}, headers=headers).status_code, 401)
+
+    def test_demo_actor_switch_is_guarded_and_returns_real_scoped_session(self):
+        headers = self.headers('hr@example.com')
+        response = self.client.post('/api/demo/switch-actor', json={'email':'manager.us@example.com'}, headers=headers)
+        self.assertEqual(response.status_code, 200, response.json)
+        manager_headers = {'Authorization': 'Bearer ' + response.json['access_token']}
+        self.assertEqual(response.json['user']['preferred_language'], 'EN')
+        visible = self.client.get('/api/users', headers=manager_headers).json
+        self.assertEqual({u['id'] for u in visible}, {4,6,8})
+        self.assertEqual(self.client.post('/api/demo/switch-actor', json={'email':'employee3@example.com'}, headers=headers).status_code, 200)
+        self.assertEqual(self.client.post('/api/demo/switch-actor', json={'email':'unknown@example.com'}, headers=headers).status_code, 403)
+        self.app.config['DEMO_MODE'] = False
+        self.assertEqual(self.client.post('/api/demo/switch-actor', json={'email':'it@example.com'}, headers=headers).status_code, 403)
+        self.assertNotIn('id="actor-switch"', self.client.get('/').get_data(as_text=True))
+
+    def test_audit_cannot_be_updated_or_deleted_through_sql(self):
+        for statement in ["UPDATE audit_logs SET comment='changed'", 'DELETE FROM audit_logs']:
+            with self.sessions() as db:
+                with self.assertRaises(IntegrityError):
+                    db.execute(text(statement))
+                    db.commit()
+                db.rollback()
+
+    def test_offboarding_records_both_stages_in_order(self):
+        response = self.post('/workflow/7/offboard','hr@example.com',{'departure_date':utcnow().isoformat(),'retention_days':30})
+        self.assertEqual(response.status_code,200)
+        with self.sessions() as db:
+            events=list(db.scalars(select(AuditLog).where(AuditLog.target_user_id==7).order_by(AuditLog.id.desc()).limit(2)))
+            self.assertEqual([event.new_status for event in reversed(events)], ['OFFBOARDING_INITIATED','MAILBOX_MONITORING'])
 
 
 if __name__ == "__main__":

@@ -155,7 +155,7 @@ Le schéma initial est disponible dans [schema.sql](schema.sql). `init-db` crée
 ## Comportements métier retenus
 
 - Les dates entrantes doivent inclure un fuseau ou un décalage UTC. Elles sont stockées en UTC et affichées selon le fuseau IANA du destinataire, avec son décalage explicite.
-- `REQUESTED` apparaît comme état précédent dans l’audit initial ; la demande créée est immédiatement en `PENDING_IT_CHECK`. `OFFBOARDING_INITIATED` reste une valeur réservée, car le parcours demandé passe directement à `MAILBOX_MONITORING`.
+- `REQUESTED` apparaît comme état précédent dans l’audit initial ; la demande créée est immédiatement en `PENDING_IT_CHECK`. Le départ enregistre `OFFBOARDING_INITIATED`, puis `MAILBOX_MONITORING` dans la même transaction, avec une trace pour chaque étape.
 - Le contrôle matériel positif et la résolution du blocage produisent `ACCOUNT_PROVISIONED`. Il s’agit du provisionnement du compte local à l’application, sans création dans un annuaire externe.
 - L’activation autorise la connexion. Pour un compte créé par l’API, l’IT doit aussi lui attribuer un mot de passe avec `set-password` et le transmettre séparément. Aucun mot de passe n’apparaît dans les notifications ou profils JSON.
 - Le lancement du départ révoque immédiatement l’accès, même si `departure_date` est future, conformément au document fourni. Il ne programme pas une révocation différée.

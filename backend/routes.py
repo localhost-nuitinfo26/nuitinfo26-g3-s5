@@ -4,10 +4,11 @@ from enum import Enum
 from flask import Blueprint, current_app, g, jsonify, request
 from sqlalchemy import select
 
-from .auth import authenticated, login
+import secrets
+from .auth import authenticated, hash_token, login
 from .errors import DomainError
-from .models import AuditLog, Notification, Role, Status, User, utcnow
-from .schemas import Comment, EmployeeData, HardwareCheck, Login, Offboarding, Pagination, Payload
+from .models import AuditLog, AuthSession, Notification, Role, Status, User, utcnow
+from .schemas import Comment, DemoActor, EmployeeData, HardwareCheck, Login, Offboarding, Pagination, Payload
 from .workflow_engine import WorkflowEngine
 
 
@@ -102,6 +103,48 @@ def refresh_session():
     g.auth_session.expires_at = utcnow() + timedelta(hours=8)
     g.db.commit()
     return {"expires_at": g.auth_session.expires_at.isoformat()}
+
+
+@api.post("/demo/switch-actor")
+@authenticated
+def switch_demo_actor():
+    if not current_app.config['DEMO_MODE']:
+        raise DomainError('Demo endpoint is disabled', 403, 'demo_disabled')
+    choices = {'hr@example.com', 'it@example.com', 'manager.de@example.com',
+               'manager.us@example.com', 'employee3@example.com'}
+    data = body(DemoActor)
+    email = str(data.email).lower()
+    def seeded_demo_user(user):
+        if not user:
+            return False
+        if g.db.scalar(select(AuditLog.id).where(
+                AuditLog.target_user_id == user.id, AuditLog.action == 'DEMO_USER_CREATED')):
+            return True
+        # Compatibility with the original seed, where employee provenance was
+        # recorded through the seeded HR actor rather than a second seed event.
+        if user.email != 'employee3@example.com' or user.role != Role.EMPLOYEE:
+            return False
+        hr = g.db.scalar(select(User).where(User.email == 'hr@example.com', User.role == Role.HR))
+        return bool(hr and g.db.scalar(select(AuditLog.id).where(
+            AuditLog.target_user_id == hr.id, AuditLog.action == 'DEMO_USER_CREATED'))
+            and g.db.scalar(select(AuditLog.id).where(AuditLog.target_user_id == user.id,
+                AuditLog.action == 'ONBOARDING_REQUESTED', AuditLog.actor_id == hr.id)))
+    source_is_demo = seeded_demo_user(g.actor)
+    target = g.db.scalar(select(User).where(User.email == email))
+    target_is_demo = seeded_demo_user(target)
+    if g.actor.email not in choices or not source_is_demo or email not in choices or not target_is_demo:
+        raise DomainError('Only seeded demo accounts may switch actors', 403, 'forbidden')
+    if target.status != Status.ACTIVE:
+        raise DomainError('Demo account is not active', 403, 'inactive_account')
+    token = secrets.token_urlsafe(48)
+    expires = utcnow() + timedelta(hours=8)
+    g.db.add(AuthSession(token_hash=hash_token(token), user_id=target.id, expires_at=expires))
+    g.db.add(AuditLog(target_user_id=target.id, actor_id=g.actor.id, actor_role=g.actor.role.value,
+                    action='DEMO_ACTOR_SWITCHED', previous_status=target.status.value,
+                    new_status=target.status.value, comment='Explicit jury demo actor switch'))
+    g.db.commit()
+    return {'access_token': token, 'token_type': 'Bearer', 'expires_at': expires.isoformat(),
+            'user': serialize(target)}
 
 
 @api.get("/users")

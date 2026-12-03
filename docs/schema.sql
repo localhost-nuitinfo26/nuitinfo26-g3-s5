@@ -101,3 +101,7 @@ CREATE TABLE notifications (
 CREATE INDEX ix_notifications_inbox ON notifications (recipient_id, is_read, id);
 
 CREATE INDEX ix_notifications_target_user_id ON notifications (target_user_id);
+
+CREATE TRIGGER IF NOT EXISTS audit_logs_no_update BEFORE UPDATE ON audit_logs BEGIN SELECT RAISE(ABORT, 'Audit history is append-only'); END;
+
+CREATE TRIGGER IF NOT EXISTS audit_logs_no_delete BEFORE DELETE ON audit_logs BEGIN SELECT RAISE(ABORT, 'Audit history is append-only'); END;

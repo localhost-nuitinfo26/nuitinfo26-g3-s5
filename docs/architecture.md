@@ -46,14 +46,15 @@ stateDiagram-v2
     PENDING_IT_CHECK --> ACCOUNT_PROVISIONED: IT, materiel disponible
     ON_HOLD_HARDWARE --> ACCOUNT_PROVISIONED: IT, resolution CAPEX
     ACCOUNT_PROVISIONED --> ACTIVE: IT, activation
-    ACTIVE --> MAILBOX_MONITORING: RH, depart
+    ACTIVE --> OFFBOARDING_INITIATED: RH, depart
+    OFFBOARDING_INITIATED --> MAILBOX_MONITORING: suivi et revocation
     MAILBOX_MONITORING --> REMINDER_SENT: echeance ou rappel demo
     MAILBOX_MONITORING --> CLOSED: deux confirmations
     REMINDER_SENT --> CLOSED: deux confirmations
     CLOSED --> [*]
 ```
 
-`REQUESTED` est transitoire dans la transaction de création ; l’API renvoie `PENDING_IT_CHECK`. `OFFBOARDING_INITIATED` figure dans l’énumération mais n’est pas utilisé par le moteur actuel. Une première confirmation change un indicateur et ajoute une trace, sans changer nécessairement l’état du dossier. La deuxième confirmation déclenche `CLOSED`.
+`REQUESTED` est transitoire dans la transaction de création ; l’API renvoie `PENDING_IT_CHECK`. `OFFBOARDING_INITIATED` est enregistré dans l’audit, puis le dossier passe à `MAILBOX_MONITORING` dans la même transaction. Une première confirmation change un indicateur et ajoute une trace, sans changer nécessairement l’état du dossier. La deuxième confirmation déclenche `CLOSED`.
 
 ## Étape 4 — Associer traitements, droits et notifications
 

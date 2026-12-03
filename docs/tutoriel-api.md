@@ -132,6 +132,6 @@ foreach ($sessionHeaders in @($hrHeaders, $itHeaders, $managerHeaders)) {
 }
 ```
 
-Résultat attendu : neuf événements métier, aucune action restante, puis trois confirmations de déconnexion. Si le mot de passe a été attribué à l’étape 4, l’audit comporte aussi `PASSWORD_RESET`. Le dossier reste en base pour conserver son historique.
+Résultat attendu : dix événements métier, aucune action restante, puis trois confirmations de déconnexion. Le départ comporte deux événements, pour son lancement et le début du suivi. Si le mot de passe a été attribué à l’étape 4, l’audit comporte aussi `PASSWORD_RESET`. Le dossier reste en base pour conserver son historique.
 
 Suite : [modèles de données](MCD.md) · [Exploitation](exploitation.md) · [Sommaire](README.md).

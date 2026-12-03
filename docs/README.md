@@ -15,6 +15,8 @@ La documentation du backend est centralisée dans ce dossier. Les commandes s’
 9. Suivre [l’exploitation et la validation](exploitation.md) pour le déploiement, les rappels, les sauvegardes et les tests.
 10. Utiliser [le guide de l’interface](interface.md) pour les parcours visuels et [le dossier d’accessibilité](accessibilite.md) pour les contrôles, preuves et validations manuelles.
 
+Les résultats de la vérification du 3 décembre 2026 sont conservés dans [verification-accessibilite.json](verification-accessibilite.json), avec les [captures de l’interface](captures/dossier-desktop.png).
+
 ## Sources de vérité
 
 Les modèles exécutables sont dans [models.py](../backend/models.py), les validations d’entrée dans [schemas.py](../backend/schemas.py), les transitions dans [workflow_engine.py](../backend/workflow_engine.py) et les routes dans [routes.py](../backend/routes.py). Le SQL présent ici est une représentation documentaire du schéma initial : l’application crée ses tables depuis les modèles SQLAlchemy et ne lit pas ce fichier au démarrage.

@@ -7,6 +7,8 @@ const stored = key => { try { return localStorage.getItem(`parcours-${key}`); } 
 const remember = (key, value) => { try { localStorage.setItem(`parcours-${key}`, value); } catch { /* Preferences remain usable in memory. */ } };
 let language = stored('language') === 'en' ? 'en' : 'fr';
 let token = null, actor = null, expiresAt = null, users = [], notifications = [], detail = null, view = 'login';
+let demoControllerToken = null;
+const issuedTokens = new Set();
 let dialogReturn = null, reauthReturn = null, working = false;
 const demoMode = document.body.dataset.demo === 'true';
 const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -23,6 +25,14 @@ function translate() {
   $('#language').lang = language === 'fr' ? 'en' : 'fr';
   $('#language').setAttribute('aria-label', language === 'fr' ? 'Switch to English' : 'Passer en français');
   $('.brand').setAttribute('aria-label', language === 'fr' ? 'Parcours — Accueil' : 'Parcours — Home');
+  if ($('#actor-switch')) {
+    const zoneName = (zone, locale) => new Intl.DateTimeFormat(locale,{timeZone:zone,timeZoneName:'short'}).formatToParts(new Date()).find(part => part.type === 'timeZoneName').value;
+    const labels = [language === 'fr' ? 'RH · France':'HR · France', 'IT · France',
+      `Manager · ${language === 'fr' ? 'Allemagne':'Germany'} [EN/${zoneName('Europe/Berlin','en-GB')}]`,
+      `Manager · USA [EN/${zoneName('America/New_York','en-US')}]`,
+      language === 'fr' ? 'Collaborateur · France':'Employee · France'];
+    [...$('#actor-switch').options].forEach((option,index) => { option.textContent = labels[index]; });
+  }
   const selected = $('#status-filter').value;
   $('#status-filter').innerHTML = `<option value="">${t('all')}</option>${states.map(s => `<option value="${s}">${t(s)}</option>`).join('')}`;
   $('#status-filter').value = selected;
@@ -56,6 +66,8 @@ function identity() {
   $('#sidebar').hidden = false;
   $('#logout').hidden = false;
   $('#new-button').hidden = actor.role !== 'HR';
+  $('#notification-bell').hidden = false;
+  if ($('#actor-control')) { $('#actor-control').hidden = false; $('#actor-switch').value = actor.email; }
 }
 
 class ApiError extends Error {
@@ -69,7 +81,7 @@ async function api(path, options = {}) {
   } catch { throw new Error('networkError'); }
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    if (response.status === 401 && token && !path.startsWith('/auth/login')) requestReauth();
+    if (response.status === 401 && token && !options.background && !path.startsWith('/auth/login')) requestReauth();
     throw new ApiError(response.status, payload);
   }
   return payload;
@@ -116,7 +128,7 @@ function formErrors(form, errors) {
     const errorId = `${input.id}-error`;
     input.setAttribute('aria-invalid','true');
     input.setAttribute('aria-describedby', [input.getAttribute('aria-describedby'), errorId].filter(Boolean).join(' '));
-    const paragraph = document.createElement('p'); paragraph.id = errorId; paragraph.className = 'field-error'; paragraph.textContent = error.message;
+    const paragraph = document.createElement('p'); paragraph.id = errorId; paragraph.className = 'field-error'; paragraph.setAttribute('role','alert'); paragraph.textContent = error.message;
     input.closest('.field, .check-label')?.append(paragraph);
     const label = input.labels?.[0]?.textContent || t(error.field);
     return `<li><a href="#${escape(input.id)}">${escape(label)} : ${escape(error.message)}</a></li>`;
@@ -155,7 +167,10 @@ function canAct(user) {
   return actor.role === 'MANAGER' && user.manager_id === actor.id && ['MAILBOX_MONITORING','REMINDER_SENT'].includes(user.status) && !user.manager_closure_confirmed;
 }
 
-function badge(status) { return `<span class="badge ${status === 'ACTIVE' || status === 'CLOSED' ? 'active' : status === 'ON_HOLD_HARDWARE' ? 'hold' : status === 'REMINDER_SENT' ? 'alert' : ''}">${t(status)}</span>`; }
+function badge(status) {
+  const icon = status === 'ACTIVE' || status === 'CLOSED' ? '✓' : status === 'ON_HOLD_HARDWARE' ? 'Ⅱ' : status === 'REMINDER_SENT' ? '⚠' : '◷';
+  return `<span class="badge ${status === 'ACTIVE' || status === 'CLOSED' ? 'active' : status === 'ON_HOLD_HARDWARE' ? 'hold' : status === 'REMINDER_SENT' ? 'alert' : ''}"><span aria-hidden="true">${icon}</span> ${t(status)}</span>`;
+}
 function nextLabel(user) {
   if (['PENDING_IT_CHECK','ON_HOLD_HARDWARE','ACCOUNT_PROVISIONED'].includes(user.status)) return t('awaitIT');
   if (['MAILBOX_MONITORING','REMINDER_SENT'].includes(user.status)) return `${t('itApproval')} : ${t(user.it_closure_confirmed ? 'confirmed':'pending')} · ${t('managerApproval')} : ${t(user.manager_closure_confirmed ? 'confirmed':'pending')}`;
@@ -169,7 +184,7 @@ function date(value) {
 
 function renderDashboard() {
   const employees = users.filter(u => u.role === 'EMPLOYEE');
-  const metrics = [[employees.length,'total'],[employees.filter(canAct).length,'toDo'],[employees.filter(u => u.status === 'ON_HOLD_HARDWARE').length,'blocked'],[employees.filter(u => ['MAILBOX_MONITORING','REMINDER_SENT'].includes(u.status)).length,'departures']];
+  const metrics = [[employees.filter(u => u.status === 'PENDING_IT_CHECK').length,'PENDING_IT_CHECK'],[employees.filter(u => u.status === 'ON_HOLD_HARDWARE').length,'blocked'],[employees.filter(u => u.status === 'ACTIVE').length,'activeEmployees'],[employees.filter(u => ['MAILBOX_MONITORING','REMINDER_SENT'].includes(u.status)).length,'departures']];
   $('#metrics').innerHTML = metrics.map(([count,label], i) => `<div class="metric ${i === 1 ? 'emphasis':''}"><strong>${count}</strong><span>${t(label)}</span></div>`).join('');
   renderCases();
 }
@@ -199,7 +214,7 @@ function renderDetail() {
   if (u.investment_ticket_ref) facts.push(['ticket',u.investment_ticket_ref]);
   if (u.departure_date) facts.push(['departure_date',date(u.departure_date)],['mailboxEnd',date(u.mailbox_end_date)]);
   const hint = u.status === 'CLOSED' ? 'closedLocal' : ['MAILBOX_MONITORING','REMINDER_SENT'].includes(u.status) ? 'monitorHint' : u.status === 'ON_HOLD_HARDWARE' ? 'holdHint' : u.status === 'ACTIVE' ? 'activeHint' : 'waitHint';
-  $('#detail-view').innerHTML = `<button type="button" class="text-button back-button" data-action="dashboard">${t('back')}</button><div class="page-heading"><div><p class="eyebrow">${t('lifecycle')}</p><h1 id="detail-title" tabindex="-1">${escape(u.full_name)}</h1>${badge(u.status)}</div><button type="button" data-action="refresh-detail">${t('refresh')}</button></div><ol class="progress" aria-label="${t('lifecycle')}">${['arrivalStep','equipmentStep','activeStep','departureStep'].map((label,i) => `<li class="${i < stage || u.status === 'CLOSED' ? 'done':''}" ${i === stage ? 'aria-current="step"':''}>${i+1}. ${t(label)}</li>`).join('')}</ol><div class="detail-layout"><div><section class="panel" aria-labelledby="next-heading"><h2 id="next-heading">${t('next')}</h2><p>${t(hint)}</p>${u.departure_date ? `<p>${t('itApproval')} : <strong>${t(u.it_closure_confirmed ? 'confirmed':'pending')}</strong><br>${t('managerApproval')} : <strong>${t(u.manager_closure_confirmed ? 'confirmed':'pending')}</strong></p>`:''}<div class="action-buttons">${actions.map(action => `<button type="button" class="primary" data-action="workflow" data-kind="${action.action}">${t(labels[action.action])}</button>`).join('')}${demoMode && ['IT','HR'].includes(actor.role) && u.status === 'MAILBOX_MONITORING' ? `<button type="button" data-action="workflow" data-kind="simulate-reminder">${t('simulate')}</button>`:''}</div></section><section class="panel" aria-labelledby="profile-heading"><h2 id="profile-heading">${t('profile')}</h2><dl class="facts">${facts.map(([key,value]) => `<div><dt>${t(key)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl></section></div><section class="panel" aria-labelledby="history-heading"><h2 id="history-heading">${t('history')}</h2><ol class="timeline">${detail.audit_logs.length ? detail.audit_logs.map(log => `<li><strong>${t(log.action)}</strong><time datetime="${escape(log.timestamp)}">${escape(date(log.timestamp))}</time><small>${t(log.actor_role === 'SYSTEM' ? 'system' : log.actor_role)}</small>${log.comment ? `<p>${escape(log.comment)}</p>`:''}</li>`).join('') : `<li>${t('timelineEmpty')}</li>`}</ol></section></div>`;
+  $('#detail-view').innerHTML = `<button type="button" class="text-button back-button" data-action="dashboard">${t('back')}</button><div class="page-heading"><div><p class="eyebrow">${t('lifecycle')}</p><h1 id="detail-title" tabindex="-1">${escape(u.full_name)}</h1>${badge(u.status)}</div><button type="button" data-action="refresh-detail">${t('refresh')}</button></div>${mailboxCountdown(u)}<ol class="progress" aria-label="${t('lifecycle')}">${progressSteps(u)}</ol><div class="detail-layout"><div><section class="panel" aria-labelledby="next-heading"><h2 id="next-heading">${t('next')}</h2><p>${t(hint)}</p>${u.departure_date ? `<p>${t('itApproval')} : <strong>${t(u.it_closure_confirmed ? 'confirmed':'pending')}</strong><br>${t('managerApproval')} : <strong>${t(u.manager_closure_confirmed ? 'confirmed':'pending')}</strong></p>`:''}<div class="action-buttons">${actions.map(action => `<button type="button" class="primary" data-action="workflow" data-kind="${action.action}">${t(labels[action.action])}</button>`).join('')}${demoMode && ['IT','HR'].includes(actor.role) && u.status === 'MAILBOX_MONITORING' ? `<button type="button" data-action="workflow" data-kind="simulate-reminder">${t('simulateJ3')}</button>`:''}</div></section><section class="panel" aria-labelledby="profile-heading"><h2 id="profile-heading">${t('profile')}</h2><dl class="facts">${facts.map(([key,value]) => `<div><dt>${t(key)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl></section></div><section class="panel" aria-labelledby="history-heading"><h2 id="history-heading">${t('history')}</h2><ol class="timeline">${detail.audit_logs.length ? detail.audit_logs.map(log => `<li><strong>${t(log.action)}</strong><time datetime="${escape(log.timestamp)}">${escape(date(log.timestamp))}</time><small>${t(log.actor_role === 'SYSTEM' ? 'system' : log.actor_role)}</small><small>${log.previous_status ? t(log.previous_status) : '?'} &rarr; ${t(log.new_status)}</small>${log.comment ? `<p>${escape(log.comment)}</p>`:''}</li>`).join('') : `<li>${t('timelineEmpty')}</li>`}</ol></section></div>`;
   if (view === 'detail') setTitle();
 }
 
@@ -207,13 +222,69 @@ function renderNotifications() {
   const unread = notifications.filter(n => !n.is_read).length;
   $('#unread-count').textContent = unread;
   $('#unread-count').setAttribute('aria-label',`${unread} ${t('unread')}`);
-  $('#notification-list').innerHTML = notifications.length ? notifications.map(n => `<li class="notification ${n.is_read ? '' : 'unread'}"><span class="badge">${t(n.is_read ? 'read':'unread')}</span><h2 lang="${actor.preferred_language.toLowerCase()}">${escape(n.title)}</h2><p lang="${actor.preferred_language.toLowerCase()}">${escape(n.message)}</p><time datetime="${escape(n.created_at)}">${escape(date(n.created_at))}</time><div class="action-buttons"><button type="button" data-action="open-case" data-id="${n.target_user_id}">${t('viewCase')} #${n.target_user_id}</button>${n.is_read ? '' : `<button type="button" data-action="mark-read" data-id="${n.id}">${t('markRead')}</button>`}</div></li>`).join('') : `<li class="empty"><h2>${t('noNotifications')}</h2></li>`;
+  $('#bell-count').textContent = unread;
+  $('#notification-bell').setAttribute('aria-label',`${t('notifications')} · ${unread} ${t('unread')}`);
+  for (const container of [$('#notification-list'), $('#drawer-list')].filter(Boolean)) {
+    const heading = container.id === 'drawer-list' ? 'h3':'h2';
+    container.innerHTML = notifications.length ? notifications.map(n => `<li class="notification ${n.is_read ? '' : 'unread'}"><span class="badge">${t(n.is_read ? 'read':'unread')}</span> <span class="badge ${n.type === 'WARNING_CLOSURE' ? 'alert':''}">${t(n.type)}</span><${heading} lang="${actor.preferred_language.toLowerCase()}">${escape(n.title)}</${heading}><p lang="${actor.preferred_language.toLowerCase()}">${escape(n.message)}</p><time datetime="${escape(n.created_at)}">${escape(date(n.created_at))}</time><div class="action-buttons"><button type="button" data-action="open-case" data-id="${n.target_user_id}">${t('viewCase')} #${n.target_user_id}</button>${n.is_read ? '' : `<button type="button" data-action="mark-read" data-id="${n.id}">${t('markRead')}</button>`}</div></li>`).join('') : `<li class="empty"><${heading}>${t('noNotifications')}</${heading}></li>`;
+  }
 }
 
-function openDialog(title, html) {
-  dialogReturn = document.activeElement;
+function progressSteps(user) {
+  const stages = ['REQUESTED','PENDING_IT_CHECK','ON_HOLD_HARDWARE','ACCOUNT_PROVISIONED','ACTIVE','OFFBOARDING_INITIATED','MAILBOX_MONITORING','REMINDER_SENT','CLOSED'];
+  const reached = new Set(detail.audit_logs.flatMap(log => [log.previous_status,log.new_status]));
+  return stages.map((state,index) => {
+    const current = state === user.status;
+    const passed = reached.has(state) && !current;
+    const skipped = !reached.has(state) && index < stages.indexOf(user.status);
+    const note = current ? (state === 'ON_HOLD_HARDWARE' ? 'blockedStep':'currentStep') : passed ? 'completedStep' : skipped ? 'skippedStep':'upcomingStep';
+    return `<li class="${passed ? 'done':''}" ${current ? 'aria-current="step"':''}><span aria-hidden="true">${passed ? '✓' : current ? '◉' : skipped ? '—' : '○'}</span> ${t(state)}<span class="step-note">${t(note)}</span></li>`;
+  }).join('');
+}
+
+function mailboxCountdown(user) {
+  if (!user.mailbox_end_date || user.status === 'CLOSED') return '';
+  const days = Math.ceil((new Date(user.mailbox_end_date) - new Date()) / 86400000);
+  return `<p class="notice ${days <= 3 ? 'warning':'info'}">${t('mailboxEnd')} : <strong>${escape(date(user.mailbox_end_date))}</strong><br>${days < 0 ? `${Math.abs(days)} ${t('daysOverdue')}` : `${days} ${t('daysRemaining')}`}</p>`;
+}
+
+$('#actor-switch')?.addEventListener('change', async event => {
+  const control = event.target, previous = actor.email, previousId = view === 'detail' ? detail?.user.id : null;
+  control.disabled = true;
+  try {
+    const result = await api('/demo/switch-actor',{method:'POST',body:JSON.stringify({email:control.value}),headers:{Authorization:`Bearer ${demoControllerToken}`}});
+    token = result.access_token; issuedTokens.add(token); actor = result.user; expiresAt = new Date(result.expires_at);
+    language = actor.preferred_language === 'EN' ? 'en':'fr'; remember('language',language);
+    detail = null; users = []; notifications = []; translate(); identity();
+    await loadData();
+    if (previousId && users.some(user => user.id === previousId)) await openCase(previousId);
+    else showView('dashboard');
+    announce(`${t('roleSwitched')} : ${actor.full_name}, ${t(actor.role)}. ${actor.timezone}.`);
+  } catch (error) { control.value = previous; showError(error); }
+  finally { control.disabled = false; }
+});
+
+setInterval(async () => {
+  if (!actor || working || document.hidden || $('#dialog').open || $('#reauth-dialog').open) return;
+  try {
+    const fresh = await api(`/notifications/${actor.id}?unread=true&limit=200`,{background:true});
+    const known = new Set(notifications.map(n => n.id));
+    const incoming = fresh.filter(n => !known.has(n.id));
+    if (!incoming.length) return;
+    notifications = [...incoming, ...notifications];
+    // Keep the focused list intact until the user asks to refresh it.
+    const count = notifications.filter(n => !n.is_read).length;
+    $('#bell-count').textContent = count; $('#unread-count').textContent = count;
+    $('#notification-bell').setAttribute('aria-label',`${t('notifications')} · ${count} ${t('unread')}`);
+    announce(`${incoming.length} ${t('newNotifications')}`);
+  } catch { /* The next user action reports connection errors without interrupting reading. */ }
+},30000);
+
+function openDialog(title, html, trigger = document.activeElement) {
+  dialogReturn = trigger;
   $('#dialog-title').textContent = title;
   $('#dialog-content').innerHTML = html;
+  $('#dialog').classList.remove('drawer');
   $('#dialog').showModal();
   $('#dialog-title').focus();
 }
@@ -232,7 +303,7 @@ function field(name, type = 'text', options = {}) {
 }
 
 function actionForm(content, kind, submitLabel = 'save', danger = false) {
-  return `<form id="action-form" data-kind="${kind}" novalidate><div class="form-errors notice error" tabindex="-1" hidden></div>${content}<div class="form-actions"><button type="button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="${danger ? 'danger':'primary'}">${t(submitLabel)}</button></div></form>`;
+  return `<form id="action-form" data-kind="${kind}" novalidate><div class="form-errors notice error" role="alert" tabindex="-1" hidden></div>${content}<div class="form-actions"><button type="button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="${danger ? 'danger':'primary'}">${t(submitLabel)}</button></div></form>`;
 }
 
 function newCase() {
@@ -245,14 +316,14 @@ function workflowDialog(kind) {
   const u = detail.user;
   let content = `<p><strong>${escape(u.full_name)}</strong> · ${escape(u.email)}</p>`, title, button = 'save', danger = false;
   const hints = { 'resolve-hardware':'resolveHint', activate:'activateHint', offboard:'offboardHint', 'confirm-closure':'closureHint', 'simulate-reminder':'simulateHint' };
-  const titles = { 'hardware-check':'checkHardware', 'resolve-hardware':'resolveHardware', activate:'activate', offboard:'offboard', 'confirm-closure':'confirmClosure', 'simulate-reminder':'simulate' };
+  const titles = { 'hardware-check':'checkHardware', 'resolve-hardware':'resolveHardware', activate:'activate', offboard:'offboard', 'confirm-closure':'confirmClosure', 'simulate-reminder':'simulateJ3' };
   title = t(titles[kind]);
   if (hints[kind]) content += `<div class="notice ${['offboard','confirm-closure'].includes(kind) ? 'warning':'info'}">${t(hints[kind])}</div>`;
   if (kind === 'hardware-check') content += field('is_available','select',{help:t('hardwareHelp'),options:`<option value="">${t('select')}</option><option value="true">${t('yes')}</option><option value="false">${t('no')}</option>`});
   if (['hardware-check','resolve-hardware'].includes(kind)) content += field('comment','textarea',{optional:true});
   if (kind === 'offboard') content += field('departure_date','datetime-local',{help:`${t('localTime')} ${browserZone}.`}) + field('retention_days','number',{value:'30',attrs:'min="0" max="3650" step="1"'});
   if (['offboard','confirm-closure'].includes(kind)) {
-    content += `<label class="check-label"><input id="f-acknowledge" name="acknowledge" type="checkbox" required><span>${t('acknowledge')}</span></label>`;
+    content += `<label class="check-label" for="f-acknowledge"><input id="f-acknowledge" name="acknowledge" type="checkbox" required><span>${t('acknowledge')}</span></label>`;
     button = 'confirmAction'; danger = true;
   }
   openDialog(title, actionForm(content,kind,button,danger));
@@ -278,7 +349,7 @@ async function submitAction(form) {
   finally { working = false; submit.disabled = false; submit.textContent = label; form.removeAttribute('aria-busy'); }
   if (!result) return;
   closeDialog();
-  announce(t(kind === 'onboard' ? 'created':'success'));
+  announce(`${t(kind === 'onboard' ? 'created':'success')} ${t(result.user?.status || result.status)}.`);
   try { await loadData(); await openCase(result.user?.id || result.id); } catch (error) { showError(error); }
 }
 
@@ -297,6 +368,8 @@ async function submitLogin(form, reauth = false) {
   try {
     const result = await api('/auth/login',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(form)))});
     token = result.access_token; expiresAt = new Date(result.expires_at);
+    issuedTokens.add(token);
+    demoControllerToken = token;
     actor = await api('/auth/me');
     $('input[type=password]',form).value = '';
     $('#session-warning').hidden = true;
@@ -340,7 +413,8 @@ async function act(button) {
     input.type = visible ? 'text':'password'; button.setAttribute('aria-pressed',String(visible)); return;
   }
   if (action === 'preferences') {
-    openDialog(t('displayTitle'), `<p>${t('displayHelp')}</p><label class="check-label"><input type="checkbox" id="large-text" ${document.documentElement.classList.contains('large-text') ? 'checked':''}><span>${t('largeText')}</span></label><label class="check-label"><input type="checkbox" id="high-contrast" ${document.documentElement.classList.contains('high-contrast') ? 'checked':''}><span>${t('highContrast')}</span></label>`); return;
+    openDialog(t('displayTitle'), `<p>${t('displayHelp')}</p><div class="field"><label for="text-scale">${t('textSize')}</label><select id="text-scale"><option value="100">100 %</option><option value="115">115 %</option><option value="125">125 %</option></select></div><label class="check-label" for="high-contrast"><input type="checkbox" id="high-contrast" ${document.documentElement.classList.contains('high-contrast') ? 'checked':''}><span>${t('highContrast')}</span></label><label class="check-label" for="reading-space"><input type="checkbox" id="reading-space" ${document.documentElement.classList.contains('reading-space') ? 'checked':''}><span>${t('readingSpace')}</span></label>`);
+    $('#text-scale').value = stored('text-scale') || (document.documentElement.classList.contains('large-text') ? '125':'100'); return;
   }
   if (action === 'reset-filters') { $('#filter-form').reset(); renderCases(); announce($('#result-count').textContent); $('#search').focus(); return; }
   if (action === 'new') return newCase();
@@ -351,21 +425,32 @@ async function act(button) {
   if (working) return;
   button.disabled = true;
   try {
-    if (action === 'open-case') await openCase(button.dataset.id);
+    if (action === 'open-case') { if ($('#dialog').open) closeDialog(); await openCase(button.dataset.id); }
     if (action === 'refresh-detail') { await loadData(); await openCase(detail.user.id); announce(t('refreshSuccess')); }
     if (action === 'refresh') { await loadData(); announce(t('refreshSuccess')); }
     if (action === 'notifications' || action === 'refresh-notifications') { notifications = await allPages(`/notifications/${actor.id}`); renderNotifications(); showView('notifications'); if (action === 'refresh-notifications') announce(t('refreshSuccess')); }
+    if (action === 'notification-drawer') {
+      notifications = await allPages(`/notifications/${actor.id}`); renderNotifications();
+      openDialog(t('notifications'), '<ul id="drawer-list" class="notification-list"></ul>', button);
+      $('#dialog').classList.add('drawer'); renderNotifications();
+    }
     if (action === 'mark-read') {
+      const containerId = button.closest('ul').id;
       await api(`/notifications/${button.dataset.id}/read`,{method:'PATCH',body:'{}'});
       notifications.find(n => n.id === Number(button.dataset.id)).is_read = true;
       const index = notifications.findIndex(n => n.id === Number(button.dataset.id));
-      renderNotifications(); $$('.notification [data-action="open-case"]')[index]?.focus(); announce(t('readSuccess'));
+      renderNotifications(); $$(`#${containerId} .notification [data-action="open-case"]`)[index]?.focus(); announce(t('readSuccess'));
     }
     if (action === 'extend') { const result = await api('/auth/refresh',{method:'POST',body:'{}'}); expiresAt = new Date(result.expires_at); $('#session-warning').hidden = true; focusHeading(); announce(t('sessionExtended')); }
     if (action === 'confirm-logout') {
-      await api('/auth/logout',{method:'POST',body:'{}'});
+      for (const issued of issuedTokens) {
+        try { await api('/auth/logout',{method:'POST',body:'{}',headers:{Authorization:`Bearer ${issued}`},background:true}); }
+        catch (error) { if (error.status !== 401 && error.status !== 403) throw error; }
+      }
+      issuedTokens.clear(); demoControllerToken = null;
       closeDialog(); token = null; actor = null; expiresAt = null; users = []; notifications = []; detail = null;
       $('#sidebar').hidden = true; $('#logout').hidden = true; $('#session-warning').hidden = true;
+      $('#notification-bell').hidden = true; if ($('#actor-control')) $('#actor-control').hidden = true;
       $('#case-list').innerHTML = ''; $('#detail-view').innerHTML = ''; $('#notification-list').innerHTML = ''; $('#login-form').reset(); clearErrors($('#login-form')); $('#global-error').hidden = true;
       showView('login'); $('#login-email').focus(); announce(t('signedOut'));
     }
@@ -381,8 +466,14 @@ document.addEventListener('click',event => {
 });
 $('#language').addEventListener('click',() => { language = language === 'fr' ? 'en':'fr'; remember('language',language); translate(); });
 document.addEventListener('change',event => {
-  if (['large-text','high-contrast'].includes(event.target.id)) {
+  if (['reading-space','high-contrast'].includes(event.target.id)) {
     document.documentElement.classList.toggle(event.target.id,event.target.checked); remember(event.target.id,String(event.target.checked));
+  }
+  if (event.target.id === 'text-scale') {
+    document.documentElement.classList.remove('large-text','text-115');
+    document.documentElement.classList.toggle('large-text',event.target.value === '125');
+    document.documentElement.classList.toggle('text-115',event.target.value === '115');
+    remember('text-scale',event.target.value);
   }
 });
 setInterval(() => {
@@ -391,5 +482,7 @@ setInterval(() => {
   const warning = $('#session-warning');
   if (remaining < 300000 && warning.hidden) { warning.hidden = false; announce(t('sessionWarning')); }
 }, 30000);
-for (const key of ['large-text','high-contrast']) document.documentElement.classList.toggle(key,stored(key) === 'true');
+for (const key of ['reading-space','high-contrast']) document.documentElement.classList.toggle(key,stored(key) === 'true');
+document.documentElement.classList.toggle('large-text',stored('text-scale') === '125' || stored('large-text') === 'true');
+document.documentElement.classList.toggle('text-115',stored('text-scale') === '115');
 translate();

@@ -162,7 +162,8 @@ class WorkflowEngine:
             raise DomainError("Mailbox end date exceeds the supported date range") from None
         user.it_closure_confirmed = False
         user.manager_closure_confirmed = False
-        self.record(user, actor, "OFFBOARDING_STARTED", S.MAILBOX_MONITORING)
+        self.record(user, actor, "OFFBOARDING_STARTED", S.OFFBOARDING_INITIATED)
+        self.record(user, actor, "MAILBOX_MONITORING_STARTED", S.MAILBOX_MONITORING)
         self.db.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
         self.notify(user, self.staff(Role.IT) + [manager], NT.ACTION_REQUIRED, "offboard")
         self.db.flush()

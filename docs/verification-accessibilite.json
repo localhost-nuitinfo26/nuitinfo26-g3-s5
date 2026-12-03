@@ -1,0 +1,484 @@
+{
+  "date": "2026-12-03",
+  "browser": "Microsoft Edge / Playwright, Windows",
+  "backend_tests_passed": 23,
+  "browser_tests": {
+    "startTime": "2026-12-03T18:41:07.700Z",
+    "duration": 59836.086,
+    "expected": 6,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "axe_scans": [
+    {
+      "screen": "login",
+      "violations": 0,
+      "passed_rules": 44,
+      "manual_review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            [
+              ".brand-mark"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "screen": "login validation",
+      "violations": 0,
+      "passed_rules": 44,
+      "manual_review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            [
+              ".brand-mark"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "screen": "help",
+      "violations": 0,
+      "passed_rules": 21,
+      "manual_review": []
+    },
+    {
+      "screen": "dashboard",
+      "violations": 0,
+      "passed_rules": 45,
+      "manual_review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            [
+              ".brand-mark"
+            ],
+            [
+              "#actor-switch"
+            ],
+            [
+              "button[data-action=\"dashboard\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "button[data-action=\"notifications\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "#status-filter"
+            ],
+            [
+              ".active > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".case-row:nth-child(2) > .badge > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".hold > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".case-row:nth-child(4) > .badge > span[aria-hidden=\"true\"]"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "screen": "display settings",
+      "violations": 0,
+      "passed_rules": 23,
+      "manual_review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            [
+              "#text-scale"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "screen": "320px with large text and high contrast",
+      "violations": 0,
+      "passed_rules": 45,
+      "manual_review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            [
+              ".brand-mark"
+            ],
+            [
+              "#actor-switch"
+            ],
+            [
+              "button[data-action=\"dashboard\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "button[data-action=\"notifications\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "#status-filter"
+            ],
+            [
+              ".active > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".case-row:nth-child(2) > .badge > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".hold > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".case-row:nth-child(4) > .badge > span[aria-hidden=\"true\"]"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "screen": "English",
+      "violations": 0,
+      "passed_rules": 45,
+      "manual_review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            [
+              ".brand-mark"
+            ],
+            [
+              "#actor-switch"
+            ],
+            [
+              "button[data-action=\"dashboard\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "button[data-action=\"notifications\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "#status-filter"
+            ],
+            [
+              ".active > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".case-row:nth-child(2) > .badge > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".hold > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".case-row:nth-child(4) > .badge > span[aria-hidden=\"true\"]"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "screen": "new arrival",
+      "violations": 0,
+      "passed_rules": 25,
+      "manual_review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            [
+              "#f-manager_id"
+            ],
+            [
+              "#f-preferred_language"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "screen": "arrival validation",
+      "violations": 0,
+      "passed_rules": 32,
+      "manual_review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            [
+              "#f-manager_id"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "screen": "detail",
+      "violations": 0,
+      "passed_rules": 45,
+      "manual_review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            [
+              ".brand-mark"
+            ],
+            [
+              "#actor-switch"
+            ],
+            [
+              "button[aria-current=\"page\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "button[data-action=\"notifications\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "div > .badge > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".done > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "li[aria-current=\"step\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "li:nth-child(3) > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "li:nth-child(4) > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "li:nth-child(5) > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "li:nth-child(6) > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "li:nth-child(7) > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "li:nth-child(8) > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "li:nth-child(9) > span[aria-hidden=\"true\"]"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "screen": "hardware check",
+      "violations": 0,
+      "passed_rules": 23,
+      "manual_review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            [
+              "#f-is_available"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "screen": "offboarding confirmation",
+      "violations": 0,
+      "passed_rules": 28,
+      "manual_review": []
+    },
+    {
+      "screen": "notifications",
+      "violations": 0,
+      "passed_rules": 43,
+      "manual_review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            [
+              ".brand-mark"
+            ],
+            [
+              "#actor-switch"
+            ],
+            [
+              "button[data-action=\"dashboard\"][type=\"button\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "button[data-action=\"notifications\"] > span[aria-hidden=\"true\"]"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "screen": "reauthentication",
+      "violations": 0,
+      "passed_rules": 22,
+      "manual_review": []
+    },
+    {
+      "screen": "notification drawer",
+      "violations": 0,
+      "passed_rules": 23,
+      "manual_review": []
+    },
+    {
+      "screen": "dark dashboard",
+      "violations": 0,
+      "passed_rules": 45,
+      "manual_review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            [
+              ".brand-mark"
+            ],
+            [
+              "#actor-switch"
+            ],
+            [
+              "button[data-action=\"dashboard\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "button[data-action=\"notifications\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "#status-filter"
+            ],
+            [
+              ".case-row:nth-child(1) > .active.badge > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".case-row:nth-child(2) > .active.badge > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".case-row:nth-child(3) > .badge > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".hold > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".case-row:nth-child(5) > .badge > span[aria-hidden=\"true\"]"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "screen": "dark high-contrast preferences",
+      "violations": 0,
+      "passed_rules": 23,
+      "manual_review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            [
+              "#text-scale"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "screen": "dark mobile with reading spacing",
+      "violations": 0,
+      "passed_rules": 45,
+      "manual_review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            [
+              ".brand-mark"
+            ],
+            [
+              "#actor-switch"
+            ],
+            [
+              "button[data-action=\"dashboard\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "button[data-action=\"notifications\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "#status-filter"
+            ],
+            [
+              ".case-row:nth-child(1) > .active.badge > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".case-row:nth-child(2) > .active.badge > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".case-row:nth-child(3) > .badge > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".hold > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".case-row:nth-child(5) > .badge > span[aria-hidden=\"true\"]"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "css_contrast_calculations": [
+    {
+      "element": "select light",
+      "foreground": "#172e35",
+      "background": "#ffffff",
+      "ratio": 14.2
+    },
+    {
+      "element": "select light high contrast",
+      "foreground": "#091b21",
+      "background": "#ffffff",
+      "ratio": 17.64
+    },
+    {
+      "element": "select dark",
+      "foreground": "#eef5f7",
+      "background": "#182d35",
+      "ratio": 12.99
+    },
+    {
+      "element": "select dark high contrast",
+      "foreground": "#ffffff",
+      "background": "#182d35",
+      "ratio": 14.33
+    },
+    {
+      "element": "input border light",
+      "foreground": "#72868d",
+      "background": "#ffffff",
+      "ratio": 3.81
+    },
+    {
+      "element": "input border dark",
+      "foreground": "#72868d",
+      "background": "#182d35",
+      "ratio": 3.76
+    }
+  ],
+  "limitations": [
+    "Automated checks do not certify WCAG conformance.",
+    "Screen-reader, native zoom and user studies remain manual checks."
+  ],
+  "source_sha256": {
+    "backend/__init__.py": "f74a0ab29c8c5878d5f6a883257880039896088d2398fe6593e14eb898e623eb",
+    "backend/app.py": "2d68c15a1f1f0f29101f47972e268ff17ea0ec50704cd265551de527d12d83c4",
+    "backend/auth.py": "765e731edf55d01b2e9ce4b8309ad989f7ccadd50186543291fb851655a1262d",
+    "backend/database.py": "2bc94012b01dad3c7ff219266c4d124ec576e32bf82c7179f802dceda754dd75",
+    "backend/errors.py": "ec4e6ef2b2a71251ae47c2fe1fb11cd3f57f842c6f70e309853866a4c99fe895",
+    "backend/models.py": "14d5325c687b9ac4f137cc92b6eec8ac66ca16d23e7e17f499f226b1ca2db5d5",
+    "backend/routes.py": "a5020bd42ebb14b3db81d54fbd80d909d3a5c6dbaa107220b3d507578ae72c5f",
+    "backend/schemas.py": "5eea9cb723095b9a5861b4771557b1da825560595e925ed20932c57a3c486786",
+    "backend/seed.py": "ac40519c6e7c092db2cb9a8077177f68b4bb108d440d337b18e62db11d1ad2b7",
+    "backend/static/app.css": "8f45e5b2fc9cc4fa4473519620f56c7aff99b02a2a14a7211e215a4e3d6e319b",
+    "backend/static/app.js": "d1bcd0787e8dc2e06f29b58835d14687dcf0d41c06dce59bb944a2458737bb32",
+    "backend/static/i18n.js": "bb0f6a54dcb0c6a47e0ee46bef668dd5cce43ffd54b55eaa6872f2e0cf08eaeb",
+    "backend/templates/index.html": "bb09f7c204fd2b3fa870c0e8bf8af94df13d160109e82b62e766d5e1d1056a10",
+    "backend/workflow_engine.py": "27b6b9f25d68026644c1805d3f133ea0dbfb3cb8dbee8ddd83bd16ad2efa3e3e"
+  }
+}

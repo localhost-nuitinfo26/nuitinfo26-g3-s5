@@ -52,7 +52,7 @@ Table `audit_logs`, classe `AuditLog`.
 | `comment` | TEXT | Oui | Aucun | Commentaire métier ou origine de l’action |
 | `timestamp` | DATETIME | Non | UTC courant | Horodatage de l’événement |
 
-Les confirmations partielles sont auditées même sans changement d’état. Les actions automatiques et CLI utilisent `actor_role=SYSTEM` et `actor_id=NULL`. L’API ne permet pas de modifier ou supprimer une trace ; la base ne comporte pas de dispositif d’immutabilité contre un administrateur SQL.
+Les confirmations partielles sont auditées même sans changement d’état. Les actions automatiques et CLI utilisent `actor_role=SYSTEM` et `actor_id=NULL`. L’API ne permet pas de modifier ou supprimer une trace. Deux triggers SQLite bloquent UPDATE et DELETE sur `audit_logs`. Un administrateur capable de modifier le schéma peut supprimer ces protections : il ne s’agit pas d’un journal cryptographiquement inviolable.
 
 ## 3 — Notifications
 
@@ -105,7 +105,7 @@ Une requête de connexion validée et non déjà limitée est enregistrée avant
 | NotificationType | INFO, ACTION_REQUIRED, WARNING_CLOSURE, SUMMARY |
 | preferred_language | FR, EN |
 
-`REQUESTED` est l’état initial avant l’enregistrement de la demande ; `OFFBOARDING_INITIATED` est réservé et non utilisé comme étape persistante du parcours courant. `INFO` est autorisé mais le moteur actuel émet surtout les trois autres types de notification.
+`REQUESTED` est l’état initial avant l’enregistrement de la demande ; `OFFBOARDING_INITIATED` est une étape auditée transitoire, suivie de `MAILBOX_MONITORING` dans la même transaction. `INFO` est autorisé mais le moteur actuel émet surtout les trois autres types de notification.
 
 ## 7 — Retrouver les schémas de validation API
 
@@ -118,6 +118,7 @@ Une requête de connexion validée et non déjà limitée est enregistrée avant
 | Offboarding | Date de départ avec fuseau, durée entière bornée |
 | Login | E-mail et mot de passe ; espaces du mot de passe conservés |
 | Pagination | limit entre 1 et 200, offset positif ou nul |
+| DemoActor | Adresse e-mail du compte fictif à utiliser dans la démonstration |
 
 Ces schémas ne créent pas de tables. Le détail des requêtes figure dans [API.md](API.md).
 

@@ -6,7 +6,8 @@ module.exports = defineConfig({
   fullyParallel: false,
   workers: 1,
   timeout: 60000,
-  reporter: [['list']],
+  globalTeardown: require.resolve('./tests/ui/shutdown.cjs'),
+  reporter: [['list'], ['json', { outputFile: 'test-results/results.json' }]],
   use: {
     baseURL: 'http://127.0.0.1:5011',
     channel: process.env.PLAYWRIGHT_CHANNEL || (process.platform === 'win32' ? 'msedge' : 'chromium'),

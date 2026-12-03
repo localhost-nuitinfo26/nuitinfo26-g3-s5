@@ -21,6 +21,9 @@ Les propriétés inconnues dans les corps JSON sont refusées. Les endpoints san
 | GET | `/auth/me` | Aucun | Profil de l’utilisateur connecté |
 | POST | `/auth/logout` | `{}` | Révocation du jeton courant |
 | POST | `/auth/refresh` | `{}` | Prolonge la session valide de huit heures ; renvoie `expires_at` |
+| POST | `/demo/switch-actor` | `email` | En démo uniquement : session pour un compte fictif autorisé, avec `access_token`, `token_type`, `expires_at`, `user` |
+
+Le changement d’acteur exige une session authentifiée appartenant à un compte fictif connu. Les choix sont `hr@example.com`, `it@example.com`, `manager.de@example.com`, `manager.us@example.com` et `employee3@example.com`. Le compte cible doit être actif et sa provenance démo vérifiée. Le serveur journalise `DEMO_ACTOR_SWITCHED`. Hors mode démonstration, la route renvoie 403 ; elle ne permet pas d’usurper un compte réel ou arbitraire.
 
 ## Utilisateurs et notifications
 

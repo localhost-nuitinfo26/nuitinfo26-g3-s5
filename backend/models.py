@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 from enum import Enum
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, Enum as SAEnum, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, DDL, Enum as SAEnum, ForeignKey, Index, Integer, String, Text, event
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
 
@@ -134,3 +134,12 @@ class LoginAttempt(Base):
     email: Mapped[str] = mapped_column(String(254), index=True)
     address: Mapped[str] = mapped_column(String(100), index=True)
     timestamp: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+
+
+# Initial schema creation also installs protection for CLI init-db.
+for operation in ('UPDATE', 'DELETE'):
+    event.listen(AuditLog.__table__, 'after_create', DDL(
+        f"CREATE TRIGGER IF NOT EXISTS audit_logs_no_{operation.lower()} "
+        f"BEFORE {operation} ON audit_logs BEGIN "
+        "SELECT RAISE(ABORT, 'Audit history is append-only'); END"
+    ).execute_if(dialect='sqlite'))

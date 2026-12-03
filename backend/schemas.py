@@ -53,6 +53,10 @@ class Login(Payload):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=False)
 
 
+class DemoActor(Payload):
+    email: EmailStr
+
+
 class Pagination(Payload):
     limit: int = Field(default=100, ge=1, le=200)
     offset: int = Field(default=0, ge=0)

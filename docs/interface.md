@@ -10,21 +10,21 @@ Parcours est l’interface du moteur IAM. Elle présente le dossier, son respons
 4. Le bouton « Afficher le mot de passe » permet de contrôler sa saisie ; copier-coller et gestionnaires de mots de passe sont acceptés.
 5. Si une erreur apparaît, suivre le lien de son récapitulatif pour revenir au champ concerné.
 
-Les mots de passe ne sont pas affichés automatiquement dans la page. Le rôle découle du compte connecté : aucun sélecteur de rôle ne contourne les permissions.
+Les mots de passe ne sont pas affichés automatiquement dans la page. Le rôle découle du compte connecté. En mode démonstration uniquement, un sélecteur permet au jury de passer entre les cinq comptes fictifs autorisés sans se déconnecter. Le serveur émet une session rattachée à l’acteur choisi ; les droits des dossiers restent vérifiés par l’API. Cette route est interdite hors démonstration et aux comptes sans provenance de peuplement démo.
 
 ## Étape 2 — Adapter l’affichage
 
 1. Utiliser `EN` ou `FR` dans l’en-tête pour changer de langue sans se déconnecter.
-2. Ouvrir « Affichage » pour agrandir le texte ou renforcer les contrastes.
+2. Ouvrir « Affichage » pour choisir 100 %, 115 % ou 125 %, renforcer les contrastes ou augmenter l’espacement de lecture.
 3. Utiliser aussi le zoom du navigateur ; il n’est pas bloqué.
 4. Au clavier, commencer par « Aller au contenu principal », puis naviguer avec Tab et Maj+Tab.
 5. Ouvrir « Aide » pour retrouver les responsabilités et commandes clavier.
 
-Les réglages sont conservés sur l’appareil. Le format des dates suit la langue de l’interface, avec le fuseau du compte explicitement affiché. Les messages déjà reçus restent dans la langue de notification du destinataire, indiquée aux technologies d’assistance par `lang`.
+Les réglages sont conservés sur l’appareil. Le mode sombre suit la préférence du système, tout comme la réduction des mouvements. Le format des dates suit la langue de l’interface, avec le fuseau du compte explicitement affiché. Les messages déjà reçus restent dans la langue du destinataire, indiquée aux technologies d’assistance par `lang`. Le changement d’acteur démo applique sa langue et son fuseau.
 
 ## Étape 3 — Repérer les dossiers à traiter
 
-Le tableau de bord affiche les effectifs des dossiers visibles, les actions de votre rôle, les blocages matériel et les départs. Les dossiers sont triés pour faire apparaître d’abord ceux sur lesquels vous pouvez intervenir.
+Le tableau de bord affiche les effectifs en vérification IT, en blocage matériel, actifs et en suivi de départ. Les dossiers sont triés pour faire apparaître d’abord ceux sur lesquels vous pouvez intervenir. Le filtre « Actions qui me concernent » fournit une vue de votre travail restant.
 
 1. Rechercher un nom ou une adresse e-mail.
 2. Choisir un état pour restreindre la liste, si nécessaire.
@@ -69,10 +69,10 @@ La deuxième confirmation clôture immédiatement, même avant la fin du suivi. 
 
 ## Étape 7 — Lire les notifications
 
-1. Ouvrir « Notifications » depuis la navigation.
+1. Ouvrir « Notifications » depuis la navigation, ou la cloche de l’en-tête pour utiliser le tiroir latéral.
 2. Lire le titre, le message et la date ; l’état « Non lue » ou « Lue » est exprimé en texte.
 3. Consulter le dossier correspondant ou marquer le message comme lu.
-4. Utiliser « Actualiser » pour récupérer les nouveaux messages ; l’interface ne déplace pas automatiquement le focus lors d’un rafraîchissement périodique.
+4. Le compteur vérifie les nouveaux messages toutes les trente secondes tant que la page est visible et qu’aucune fenêtre n’est ouverte. Il annonce les nouveaux messages sans reconstruire la liste en cours de lecture. Utiliser « Actualiser » ou rouvrir le tiroir pour les consulter.
 
 ## Étape 8 — Gérer sa session
 

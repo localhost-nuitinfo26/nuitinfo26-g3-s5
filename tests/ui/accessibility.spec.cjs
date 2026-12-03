@@ -25,6 +25,7 @@ async function login(page, role = 'hr') {
 
 async function scan(page, label) {
   const report = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
+  await test.info().attach(`axe-${label}`, { body: JSON.stringify({ label, violations: report.violations, incomplete: report.incomplete, passes: report.passes.length }, null, 2), contentType: 'application/json' });
   expect(report.violations, `${label}: ${report.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target).join(', ')}`).join('\n')}`).toEqual([]);
 }
 
@@ -61,7 +62,7 @@ test('dashboard, search, preferences, English and reflow', async ({ page }) => {
   await page.getByRole('button', { name: 'Effacer les filtres' }).click();
   await expect(page.locator('#case-list > li')).toHaveCount(4);
   await page.getByRole('button', { name: 'Affichage', exact: true }).click();
-  await page.getByLabel('Agrandir le texte').check();
+  await page.getByLabel('Taille du texte').selectOption('125');
   await page.getByLabel('Renforcer les contrastes').check();
   await scan(page, 'display settings');
   await page.keyboard.press('Escape');
@@ -103,12 +104,12 @@ test('full HR, IT, manager journey with accessible forms and notifications', asy
   await it.getByLabel('Commentaire (facultatif)').fill('Ordinateur à commander');
   await scan(it, 'hardware check');
   await it.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-  await expect(it.getByText('Matériel en attente', { exact: true })).toBeVisible();
+  await expect(it.locator('#detail-view .page-heading .badge')).toContainText('Matériel en attente');
   await it.getByRole('button', { name: 'Confirmer la réception du matériel' }).click();
   await it.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await it.getByRole('button', { name: 'Activer le compte', exact: true }).click();
   await it.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-  await expect(it.getByText('Actif', { exact: true })).toBeVisible();
+  await expect(it.locator('#detail-view .page-heading .badge')).toContainText('Actif');
   await it.close();
   const hr = await context.newPage();
   await login(hr);
@@ -120,10 +121,10 @@ test('full HR, IT, manager journey with accessible forms and notifications', asy
   await hr.getByLabel('J’ai vérifié le dossier et compris les conséquences.').check();
   await scan(hr, 'offboarding confirmation');
   await hr.getByRole('button', { name: 'Confirmer l’action' }).click();
-  await expect(hr.getByText('Suivi messagerie', { exact: true })).toBeVisible();
-  await hr.getByRole('button', { name: 'Simuler le rappel (démo)' }).click();
+  await expect(hr.locator('#detail-view .page-heading .badge')).toContainText('Suivi messagerie');
+  await hr.getByRole('button', { name: 'Simuler le rappel J−3 (démo)' }).click();
   await hr.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-  await expect(hr.getByText('Clôture à confirmer', { exact: true })).toBeVisible();
+  await expect(hr.locator('#detail-view .page-heading .badge')).toContainText('Clôture à confirmer');
   await hr.close();
   const it2 = await context.newPage();
   await login(it2, 'it');
@@ -131,7 +132,7 @@ test('full HR, IT, manager journey with accessible forms and notifications', asy
   await it2.getByRole('button', { name: 'Confirmer ma partie de la clôture' }).click();
   await it2.getByLabel('J’ai vérifié le dossier et compris les conséquences.').check();
   await it2.getByRole('button', { name: 'Confirmer l’action' }).click();
-  await expect(it2.getByText('Clôture à confirmer', { exact: true })).toBeVisible();
+  await expect(it2.locator('#detail-view .page-heading .badge')).toContainText('Clôture à confirmer');
   await it2.close();
   const manager = await context.newPage();
   await login(manager, 'manager.us');
@@ -139,7 +140,7 @@ test('full HR, IT, manager journey with accessible forms and notifications', asy
   await manager.getByRole('button', { name: 'Confirmer ma partie de la clôture' }).click();
   await manager.getByLabel('J’ai vérifié le dossier et compris les conséquences.').check();
   await manager.getByRole('button', { name: 'Confirmer l’action' }).click();
-  await expect(manager.getByText('Clôturé', { exact: true })).toBeVisible();
+  await expect(manager.locator('#detail-view .page-heading .badge')).toContainText('Clôturé');
   await manager.locator('nav [data-action=notifications]').click();
   await scan(manager, 'notifications');
   await manager.getByRole('button', { name: 'Marquer comme lue' }).first().click();
@@ -162,4 +163,53 @@ test('expired session preserves the form and offers reauthentication', async ({ 
   await page.locator('#reauth-form button[type=submit]').click();
   await expect(page.locator('#reauth-dialog')).not.toBeVisible();
   await expect(page.locator('#f-full_name')).toHaveValue('Saisie conservée');
+});
+
+test('demo actor switching, drawer, dark mode and reading spacing', async ({ page }) => {
+  await login(page);
+  await page.getByLabel('Acteur de démonstration').selectOption('it@example.com');
+  await expect(page.locator('#identity')).toContainText('Alex IT');
+  await page.getByLabel('Acteur de démonstration').selectOption('manager.us@example.com');
+  await expect(page.locator('html')).toHaveAttribute('lang','en');
+  await expect(page.locator('#identity')).toContainText('Taylor New York');
+  await expect(page.getByRole('button', {name:'New arrival',exact:true})).not.toBeVisible();
+  await page.locator('#notification-bell').click();
+  await expect(page.locator('#dialog')).toHaveClass('drawer');
+  await scan(page,'notification drawer');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#notification-bell')).toBeFocused();
+  await page.getByLabel('Demo actor').selectOption('employee3@example.com');
+  await expect(page.locator('html')).toHaveAttribute('lang','fr');
+  await expect(page.locator('#case-list > li')).toHaveCount(1);
+  await page.getByLabel('Acteur de démonstration').selectOption('hr@example.com');
+  await expect(page.locator('#identity')).toContainText('Camille RH');
+  await page.emulateMedia({ colorScheme:'dark', reducedMotion:'reduce' });
+  await scan(page,'dark dashboard');
+  await page.getByRole('button',{name:'Affichage',exact:true}).click();
+  await page.getByLabel('Taille du texte').selectOption('125');
+  await page.getByLabel('Espacement de lecture renforcé').check();
+  await page.getByLabel('Renforcer les contrastes').check();
+  await scan(page,'dark high-contrast preferences');
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({width:320,height:900});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await scan(page,'dark mobile with reading spacing');
+});
+
+test('new arrival can be entered and cancelled entirely with keyboard', async ({ page }) => {
+  await login(page);
+  // Start at the heading that receives focus after login and reach the next action.
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button',{name:'Nouvelle arrivée'})).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#dialog-title')).toBeFocused();
+  await page.keyboard.press('Tab'); // Close button.
+  await page.keyboard.press('Tab'); // Full name.
+  await expect(page.locator('#f-full_name')).toBeFocused();
+  await page.keyboard.type('Keyboard User');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#f-email')).toBeFocused();
+  await page.keyboard.type('keyboard@example.com');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button',{name:'Nouvelle arrivée'})).toBeFocused();
 });
