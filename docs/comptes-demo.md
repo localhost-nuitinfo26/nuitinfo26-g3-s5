@@ -1,7 +1,7 @@
 # Comptes de démonstration
 
-Ces comptes sont fictifs et réservés à une instance locale de démonstration. Ne
-pas activer le mode démo sur une instance de production.
+Ces comptes sont fictifs et réservés à une instance de démonstration. Ne pas
+activer le mode démo avec des données personnelles réelles.
 
 ## Accès
 
@@ -45,6 +45,10 @@ par un nouveau lancement.
 `DEMO_PASSWORD` peut définir le mot de passe avant le premier peuplement.
 Après création des comptes, utiliser la commande `set-password` décrite dans
 [le guide d’exploitation](exploitation.md) pour modifier un mot de passe.
+
+Sur Render, le Blueprint génère `DEMO_PASSWORD` comme variable secrète. Lire sa
+valeur dans les paramètres privés du service ; le fichier local
+`instance/demo-credentials.json` n’est pas persistant sur le plan gratuit.
 
 Ne pas copier ce mot de passe dans le code, la documentation versionnée, les
 captures d’écran ou les journaux. Ne jamais réutiliser un mot de passe de démo

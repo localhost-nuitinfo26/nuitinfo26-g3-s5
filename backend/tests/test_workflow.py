@@ -3,11 +3,13 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from flask import Flask
 from sqlalchemy import func, select, text
 from sqlalchemy.orm.exc import StaleDataError
 from sqlalchemy.exc import IntegrityError
 
 from backend.app import create_app
+from backend.database import init_database
 from backend.models import AuditLog, AuthSession, Notification, NotificationType, Status, User, utcnow
 from backend.seed import seed_database
 from backend.workflow_engine import WorkflowEngine
@@ -40,6 +42,23 @@ class WorkflowTests(unittest.TestCase):
 
     def post(self, path, email="it@example.com", data=None):
         return self.client.post("/api" + path, json=data or {}, headers=self.headers(email))
+
+    def test_postgresql_urls_use_psycopg_driver(self):
+        for url in (
+            "postgresql://demo:password@localhost/parcours",
+            "postgres://demo:password@localhost/parcours",
+            "postgresql+psycopg://demo:password@localhost/parcours",
+        ):
+            with self.subTest(scheme=url.split(":", 1)[0]):
+                app = Flask(__name__)
+                app.config.update(DATABASE_URL=url, AUTO_CREATE_SCHEMA=False)
+                init_database(app)
+                engine = app.extensions["db_engine"]
+                try:
+                    self.assertEqual(engine.dialect.name, "postgresql")
+                    self.assertEqual(engine.dialect.driver, "psycopg")
+                finally:
+                    engine.dispose()
 
     def employee(self, **overrides):
         data = {"full_name": "New Employee", "email": "new@example.com", "manager_id": 4,

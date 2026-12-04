@@ -12,7 +12,7 @@ La documentation du backend est centralisée dans ce dossier. Les commandes s’
 6. Lire [le MLD](MLD.md), puis [le dictionnaire des données](dictionnaire-donnees.md), pour les tables, clés et attributs.
 7. Examiner [le MPD](MPD.md) et [le schéma SQL](schema.sql) pour le stockage SQLite, les index et les contraintes.
 8. Lire [l’architecture et les traitements](architecture.md) pour les responsabilités des modules et les transitions.
-9. Suivre [l’exploitation et la validation](exploitation.md) pour le déploiement, les rappels, les sauvegardes et les tests.
+9. Suivre [l’exploitation et la validation](exploitation.md) pour les rappels, les sauvegardes et les tests, puis [le déploiement de la démo Render](render-deploy.md) pour l’hébergement public.
 10. Consulter [les comptes de démonstration](comptes-demo.md) pour les rôles et la récupération locale du mot de passe.
 11. Utiliser [le guide de l’interface](interface.md) pour les parcours visuels, [le dossier d’accessibilité](accessibilite.md) pour les contrôles et [les choix de conception](choix-conception.md) pour la justification du workflow, de la rétention et de l’accessibilité.
 
