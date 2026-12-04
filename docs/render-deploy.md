@@ -6,13 +6,18 @@ React puis lance Flask/Waitress ; `/api/health` sert de contrôle de santé.
 
 ## Créer le service
 
-1. Connecter le dépôt GitHub à Render et choisir la branche `feat/iam-workflow`.
-2. Dans le tableau de bord, créer un **Blueprint** à partir du dépôt.
-3. Vérifier les ressources proposées : `parcours-demo` et `parcours-demo-db`,
+1. Dans le tableau de bord, créer un **Blueprint** depuis l’URL publique du
+   dépôt et choisir la branche `feat/iam-workflow`.
+2. Vérifier les ressources proposées : `parcours-demo` et `parcours-demo-db`,
    toutes deux sur le plan gratuit, puis confirmer leur création.
-4. Attendre que le déploiement et le contrôle `/api/health` réussissent.
-5. Ouvrir l’URL `onrender.com` du service. Le premier démarrage crée les comptes
+3. Attendre que le déploiement et le contrôle `/api/health` réussissent.
+4. Ouvrir l’URL `onrender.com` du service. Le premier démarrage crée les comptes
    fictifs dans PostgreSQL.
+
+Cette instance utilise l’URL publique du dépôt, sans connexion GitHub Render :
+l’auto-déploiement n’est donc pas disponible. Après un push, ouvrir le service
+et choisir **Manual Deploy → Deploy latest commit**. Pour prendre en compte une
+modification de `render.yaml`, lancer aussi **Manual sync** depuis le Blueprint.
 
 Le Blueprint génère `DEMO_PASSWORD` comme variable secrète Render. Pour les
 comptes de démonstration, consulter les [adresses et rôles](comptes-demo.md) ;
