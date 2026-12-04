@@ -106,6 +106,9 @@ test('persisted lifecycle: create, CAPEX hold, resolve, activation, scheduled lo
   await scan(page, 'arrival-form');
   await page.getByRole('button', { name: 'Créer la demande', exact: true }).click();
   await expect(page.getByRole('dialog').getByText('En cours — décision IT en attente', { exact: true }).first()).toBeVisible();
+  const tracker = page.getByRole('region', { name: 'Suivi de la demande' });
+  await expect(tracker.getByRole('listitem').filter({ hasText: 'Envoyée' })).toContainText('Terminée');
+  await expect(tracker.locator('[aria-current=step]')).toContainText('En cours');
   const list = await request.get('/api/users?role=EMPLOYEE', { headers: { Authorization: `Bearer ${sessions.hr.access_token}` } });
   const user = (await list.json()).find(user => user.email === 'lifecycle-ui@example.com'); expect(user).toBeTruthy();
   await close(page); await switchTo(page, 'it@example.com'); await open(page, name);
@@ -114,11 +117,14 @@ test('persisted lifecycle: create, CAPEX hold, resolve, activation, scheduled lo
   await page.getByRole('dialog').last().getByRole('button', { name: 'Confirmer l’action', exact: true }).click();
   await expect(page.locator('#f-comment')).toHaveAttribute('aria-invalid', 'true');
   await page.locator('#f-comment').fill('Laptop awaiting delivery from purchasing'); await confirm(page);
-  await expect(page.getByText(/CAPEX-\d{4}-/).first()).toBeVisible(); await scan(page, 'hardware-hold');
+  await expect(page.getByText(/CAPEX-\d{4}-/).first()).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Suivi de la demande' }).locator('[aria-current=step]')).toContainText('En pause');
+  await scan(page, 'hardware-hold');
   await page.getByRole('button', { name: 'Confirmer la réception du matériel', exact: true }).click(); await confirm(page);
   await page.getByRole('button', { name: 'Activer le compte', exact: true }).click(); await confirm(page);
   await expect(page.getByRole('dialog').getByAltText('FläktGroup')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Récapitulatif', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Suivi de la demande' }).locator('[aria-current=step]')).toContainText('Validée');
   await close(page); await page.reload(); await open(page, name);
   await expect(page.getByRole('dialog').getByText('Actif', { exact: true }).first()).toBeVisible();
   await close(page); await switchTo(page, 'hr@example.com'); await open(page, name);

@@ -21,3 +21,17 @@ const specialLabels: Partial<Record<Status, string>> = { PENDING_IT_CHECK: 'stat
 export const statusLabel = (status: Status) => specialLabels[status] || status;
 export const departureStatuses: Status[] = ['OFFBOARDING_INITIATED', 'MAILBOX_MONITORING', 'REMINDER_SENT', 'CLOSED'];
 export const needsAction = (user: User) => user.status !== 'ACTIVE' && Boolean(user.pending_actions?.some(action => action.can_execute));
+
+export type Track = 'sent' | 'progress' | 'paused' | 'validated';
+export interface TrackInfo { reached: Track[]; current: Track | null; rejected: boolean; hint: string; }
+const afterValidation: Status[] = ['ACTIVE', 'OFFBOARDING_INITIATED', 'MAILBOX_MONITORING', 'REMINDER_SENT', 'CLOSED'];
+/** Maps the server-side status to the four requester-facing stages. */
+export function trackOf(status: Status): TrackInfo {
+  if (afterValidation.includes(status)) return { reached: ['sent', 'progress', 'validated'], current: 'validated', rejected: false, hint: 'trackValidatedHint' };
+  if (status === 'ON_HOLD_HARDWARE') return { reached: ['sent', 'progress', 'paused'], current: 'paused', rejected: false, hint: 'trackPausedHint' };
+  if (status === 'REJECTED') return { reached: ['sent'], current: null, rejected: true, hint: 'rejectedHint' };
+  if (status === 'ACCOUNT_PROVISIONED') return { reached: ['sent', 'progress'], current: 'progress', rejected: false, hint: 'trackApprovedHint' };
+  if (status === 'PENDING_IT_CHECK') return { reached: ['sent', 'progress'], current: 'progress', rejected: false, hint: 'trackProgressHint' };
+  return { reached: ['sent'], current: 'sent', rejected: false, hint: 'trackSentHint' };
+}
+export function daysUntil(iso: string | null, now = Date.now()) { return iso ? Math.ceil((new Date(iso).getTime() - now) / 86400000) : null; }
