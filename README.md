@@ -6,6 +6,9 @@ Nuit de l’Info 2026 — G3 — Défi secondaire FläktGroup. **Parcours** acco
 
 Toute la documentation est dans [docs/README.md](docs/README.md).
 
+- [Interface React connectée : lancement, parcours et tests](frontend/README.md)
+- [Système de design et identité FläktGroup](DESIGN.md)
+
 - [Installer et lancer l’application](docs/backend.md)
 - [Utiliser l’interface et la démonstration jury](docs/interface.md)
 - [Accessibilité et résultats des vérifications](docs/accessibilite.md)

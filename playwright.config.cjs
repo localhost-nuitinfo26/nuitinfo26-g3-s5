@@ -17,6 +17,7 @@ module.exports = defineConfig({
     screenshot: 'only-on-failure',
   },
   webServer: {
+    env: { FRONTEND_ENABLED: 'false' },
     command: `"${path.join('.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')}" -m backend.tests.ui_server`,
     url: 'http://127.0.0.1:5011/api/health',
     reuseExistingServer: false,

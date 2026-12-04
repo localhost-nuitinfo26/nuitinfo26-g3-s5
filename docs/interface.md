@@ -1,11 +1,13 @@
 # Utiliser Parcours étape par étape
 
-Parcours est l’interface du moteur IAM. Elle présente le dossier, son responsable et sa prochaine étape, avec une version française et une version anglaise. Le serveur et l’interface utilisent la même adresse ; aucune installation frontend séparée n’est nécessaire.
+L’interface React connectée est désormais servie lorsqu’un build `frontend/dist/` existe. Suivre [son guide de lancement](../frontend/README.md) : les dossiers s’ouvrent dans un tiroir, la liste devient des cartes sur mobile, les premiers pas du collaborateur sont persistés et la session survit au rechargement dans le même onglet. Le guide ci-dessous décrit aussi l’interface Flask historique, sélectionnable avec `FRONTEND_ENABLED=false` ; ses détails de présentation et de conservation de session diffèrent.
+
+Parcours est l’interface du moteur IAM. Elle présente le dossier, son responsable et sa prochaine étape, avec une version française et une version anglaise. Après le build React, l’API et l’interface utilisent la même adresse ; aucun serveur frontend distinct n’est nécessaire.
 
 ## Étape 1 — Ouvrir l’application
 
 1. Suivre [le démarrage](backend.md) depuis la racine du dépôt.
-2. Ouvrir `http://127.0.0.1:5000` dans un navigateur récent, ou le port configuré.
+2. Pour l’interface React, installer ses dépendances et construire le frontend une fois : `npm.cmd --prefix frontend ci`, puis `npm.cmd run frontend:build`. Flask sert alors le build à `http://127.0.0.1:5000` (ou au port configuré). Sans build, l’interface Flask historique reste disponible ; voir le [guide React](../frontend/README.md).
 3. Se connecter avec les identifiants remis par l’IT. Dans une instance démo, l’administrateur retrouve les comptes dans `instance/demo-credentials.json`.
 4. Le bouton « Afficher le mot de passe » permet de contrôler sa saisie ; copier-coller et gestionnaires de mots de passe sont acceptés.
 5. Si une erreur apparaît, suivre le lien de son récapitulatif pour revenir au champ concerné.

@@ -137,6 +137,15 @@ class LoginAttempt(Base):
     timestamp: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
 
 
+class OnboardingStep(Base):
+    """Employee-owned checklist; composite key makes repeat writes idempotent."""
+    __tablename__ = "onboarding_steps"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    key: Mapped[str] = mapped_column(String(30), primary_key=True)
+    completed: Mapped[bool] = mapped_column(Boolean, default=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 # Initial schema creation also installs protection for CLI init-db.
 for operation in ('UPDATE', 'DELETE'):
     event.listen(AuditLog.__table__, 'after_create', DDL(

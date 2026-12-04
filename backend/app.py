@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 
 import click
-from flask import Flask, g, jsonify, render_template
+from flask import Flask, g, jsonify, render_template, send_from_directory
 from flask_cors import CORS
 from pydantic import ValidationError
 from sqlalchemy import delete, select
@@ -36,6 +36,7 @@ def create_app(config=None):
         AUTO_CREATE_SCHEMA=env_bool("AUTO_CREATE_SCHEMA", True),
         SEED_DEMO=env_bool("SEED_DEMO", True),
         DEMO_PASSWORD=os.environ.get("DEMO_PASSWORD"),
+        FRONTEND_ENABLED=env_bool("FRONTEND_ENABLED", True),
         CORS_ORIGINS=[o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()],
         MAX_CONTENT_LENGTH=64 * 1024,
     )
@@ -53,7 +54,20 @@ def create_app(config=None):
 
     @app.get("/")
     def dashboard():
+        if app.config["FRONTEND_ENABLED"] and (frontend_dist / "index.html").is_file():
+            return send_from_directory(frontend_dist, 'index.html')
         return render_template("index.html", demo_mode=app.config["DEMO_MODE"])
+
+    frontend_dist = Path(__file__).resolve().parent.parent / 'frontend' / 'dist'
+
+    @app.get('/assets/<path:filename>')
+    def frontend_assets(filename):
+        return send_from_directory(frontend_dist / 'assets', filename)
+
+    @app.get('/images/<path:filename>')
+    def brand_assets(filename):
+        return send_from_directory(Path(__file__).resolve().parent / 'static' / 'images', filename,
+                                   mimetype='image/webp' if filename.endswith('.webp') else None)
 
     def error_response(message, status, code, details=None):
         if "db" in g:
