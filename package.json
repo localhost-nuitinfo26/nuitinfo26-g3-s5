@@ -1,6 +1,11 @@
 {
   "name": "flaktgroup-iam-accessibility-tests",
   "private": true,
-  "scripts": { "test:ui": "playwright test" },
+  "scripts": {
+    "frontend:dev": "npm --prefix frontend run dev",
+    "frontend:build": "npm --prefix frontend run build",
+    "test:ui": "npm run frontend:build && playwright test --config playwright.react.config.cjs",
+    "test:ui:legacy": "playwright test --config playwright.config.cjs"
+  },
   "devDependencies": { "@playwright/test": "^1.58.0", "@axe-core/playwright": "^4.11.0" }
 }

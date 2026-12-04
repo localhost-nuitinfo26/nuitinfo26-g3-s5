@@ -14,6 +14,8 @@ Les propriétés inconnues dans les corps JSON sont refusées. Les endpoints san
 
 ## Authentification
 
+`GET /api/config` est public et retourne `demo_mode` et `mailbox_backend`. `GET /api/demo/actors` exige une session et retourne les acteurs persistés accessibles au changement de rôle de démonstration ; la réponse est vide hors démo ou pour un compte non issu du peuplement autorisé. Les entrées de `GET /api/users` incluent désormais `pending_actions`, calculé côté serveur pour l’acteur connecté.
+
 | Méthode | Route | Corps | Résultat |
 | --- | --- | --- | --- |
 | GET | `/health` | Aucun | État du service et type de backend de messagerie |
@@ -33,6 +35,10 @@ Le changement d’acteur exige une session authentifiée appartenant à un compt
 | GET | `/users/<id>/timeline` | Profil, audit chronologique et actions restantes |
 | GET | `/notifications/<user_id>` | Destinataire uniquement ; `unread=true` filtre les non-lues ; `limit`, `offset` |
 | PATCH | `/notifications/<notif_id>/read` | Destinataire uniquement ; corps `{}` ; opération répétable |
+| GET | `/users/<id>/checklist` | Même périmètre que le dossier ; étapes `identity`, `credentials`, `access`, `support` |
+| PATCH | `/users/<id>/checklist/<key>` | Collaborateur actif propriétaire uniquement ; `{"completed": true}` ou `false` ; état persisté et changement journalisé |
+
+Une étape non encore cochée est renvoyée avec `completed: false`. Une écriture identique est idempotente et ne double pas le journal. Une clé inconnue retourne 404 ; un booléen invalide retourne 400 ; un autre acteur retourne 403. La table `onboarding_steps` est créée au démarrage avec `AUTO_CREATE_SCHEMA=true`, sinon par la commande `init-db`.
 
 RH et IT peuvent consulter tous les dossiers. Un manager voit son profil et les collaborateurs qui lui sont affectés. Un employé actif voit son propre profil. Les filtres ne peuvent pas étendre ce périmètre.
 

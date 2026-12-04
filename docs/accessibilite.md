@@ -1,6 +1,8 @@
 # Ergonomie et accessibilité de Parcours
 
-Référence de conception : **WCAG 2.2 niveau AA**. Dernière vérification locale : 3 décembre 2026. L’interface applique les exigences du document de cadrage du jury, mais ne revendique pas de certification ni de taux de conformité de 100 %. Les tests automatiques couvrent des écrans et parcours déterminés ; les vérifications humaines restantes sont indiquées ci-dessous.
+**Mise à jour React :** l’interface connectée dispose de sa propre suite `tests/react/application.spec.cjs`, exécutée par `npm.cmd run test:ui` après installation des dépendances racine et frontend. Elle couvre le vrai cycle persistant, les cartes mobiles, la marque, le clavier, FR/EN, le contraste, l’agrandissement et la récupération après erreur. Les résultats historiques ci-dessous concernent le frontend Flask ; sa suite se lance séparément avec `npm.cmd run test:ui:legacy`. Voir le [guide React](../frontend/README.md) pour les différences de session et de présentation.
+
+Référence de conception : **WCAG 2.2 niveau AA**. Dernière exécution automatisée React : 4 décembre 2026. L’interface applique les exigences du document de cadrage du jury, mais ne revendique pas de certification ni de taux de conformité de 100 %. Les tests automatiques couvrent des écrans et parcours déterminés ; les vérifications humaines restantes sont indiquées ci-dessous.
 
 ## Étape 1 — Comprendre la réponse au thème
 
@@ -49,11 +51,12 @@ Prérequis : environnement Python installé, Node.js et Microsoft Edge sur Windo
 
 ```powershell
 npm.cmd ci --no-audit --no-fund
+npm.cmd --prefix frontend ci
 npm.cmd run test:ui
 .\.venv\Scripts\python.exe -m unittest discover -s backend/tests -v
 ```
 
-Node et npm ne sont nécessaires qu’aux tests, pas au lancement de l’application Flask. Le suffixe `.cmd` évite la dépendance à la politique d’exécution des scripts PowerShell.
+Node et npm sont nécessaires pour construire React et exécuter les tests, pas pour servir le build déjà produit. Sans build, Flask utilise l’interface historique. Le suffixe `.cmd` évite la dépendance à la politique d’exécution des scripts PowerShell.
 
 Le test navigateur crée une base temporaire séparée, lance le serveur de test sur `127.0.0.1:5011`, puis l’arrête. Ne pas lancer deux suites simultanément sur ce port. Aucune opération ne vise `instance/iam.db`. L’endpoint d’arrêt existe uniquement dans le module de test, pas dans l’application normale.
 
@@ -69,7 +72,9 @@ Sur Linux, utiliser `npm`/`npx` et `PLAYWRIGHT_CHANNEL=chromium npm run test:ui`
 
 ## Étape 4 — Lire les preuves disponibles
 
-**Résultat du 3 décembre 2026 : 26 tests backend réussis, huit scénarios navigateur réussis et aucune violation signalée par les vingt et un scans axe-core.** Le [résumé JSON](verification-accessibilite.json) conserve les écrans et les résultats nécessitant une vérification humaine. Les captures illustrent des états antérieurs du prototype ; elles ne servent pas de preuve des nouveaux parcours.
+**Résultat historique du 3 décembre 2026 pour l’interface Flask :** 26 tests backend et huit scénarios navigateur réussis ; aucun problème détecté par les vingt et un scans axe-core de cette exécution. Le [résumé JSON](verification-accessibilite.json) conserve les écrans et les résultats nécessitant une vérification humaine. Les captures illustrent des états antérieurs du prototype ; elles ne servent pas de preuve des nouveaux parcours.
+
+**Vérification React du 4 décembre 2026 :** les 28 tests backend et les quatre scénarios Playwright React réussissent. La suite React couvre les largeurs 360, 390, 768, 1024 et 1440 px, le clavier, les langues, les préférences d’affichage, l’état hors ligne, l’échec puis la reprise d’une requête, la reconnexion avec formulaire conservé et les parcours métier persistés. Le scénario de parcours complet de la suite historique a dépassé son délai de 60 secondes pendant le scan axe-core de la page de notifications ; ne pas assimiler ce contrôle historique à une réussite actuelle.
 
 La suite [Playwright](../tests/ui/accessibility.spec.cjs) comporte huit scénarios :
 
@@ -86,7 +91,7 @@ Vingt et un scans axe-core sont associés aux scénarios. Ils ciblent les tags `
 
 Les résultats `incomplete` de cette exécution signalent surtout des contrôles natifs et symboles décoratifs que l’outil ne peut pas mesurer seul ; ils ne sont pas assimilés à des critères automatiquement validés. Les rapports axe ne contiennent aucune violation. Les calculs depuis le CSS donnent pour les textes principaux : texte courant clair 13,08:1, texte secondaire clair 6,24:1, liens clairs 7,69:1, texte courant sombre 15,14:1, texte secondaire sombre 8,29:1 et anneau de focus clair 6,90:1. Les états de badge sont également supérieurs à 7:1. Les sélecteurs atteignent 14,20:1 en clair, 17,64:1 en clair renforcé, 12,99:1 en sombre et 14,33:1 en sombre renforcé. Les bordures de champs atteignent 3,81:1 en clair et 3,76:1 en sombre, au-dessus du seuil 3:1 pour les composants non textuels. Les symboles d’état sont doublés de libellés et masqués aux lecteurs d’écran ; les contrôles natifs restent à vérifier manuellement dans les systèmes cibles.
 
-Les [26 tests backend](../backend/tests/test_workflow.py) incluent les décisions motivées, la validation des durées et bases légales, le départ à échéance, le rappel préalable, les permissions et transitions, le journal non modifiable, la double confirmation concurrente, les dates et fuseaux, les sessions révoquées, la prolongation et l’interdiction du changement d’acteur hors démo. Ils ne constituent pas des tests de lecteurs d’écran.
+Les [28 tests backend](../backend/tests/test_workflow.py) incluent les décisions motivées, la validation des durées et bases légales, le départ à échéance, le rappel préalable, les permissions et transitions, le journal non modifiable, la double confirmation concurrente, les dates et fuseaux, les sessions révoquées, la prolongation, la checklist persistée et l’interdiction du changement d’acteur hors démo. Ils ne constituent pas des tests de lecteurs d’écran.
 
 ## Étape 5 — Effectuer les validations humaines restantes
 

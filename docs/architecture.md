@@ -22,7 +22,9 @@ Ce document complète les modèles de données par le chemin d’une requête et
 | [app.css](../backend/static/app.css) | Affichage responsive, contrastes, zoom et préférences |
 | [tests navigateur](../tests/ui/accessibility.spec.cjs) | Parcours, clavier, reflow et contrôles axe-core |
 
-L’interface est servie sur la même origine que l’API. Le jeton reste en mémoire JavaScript, sans localStorage ni cookie. Seules les préférences de langue et d’affichage sont enregistrées localement. Un rechargement complet demande une nouvelle connexion. Une expiration pendant une saisie ouvre une fenêtre de reconnexion sans supprimer le formulaire existant.
+L’interface React (`frontend/src/`) est compilée dans `frontend/dist/` et servie sur la même origine que l’API. Son jeton et son expiration restent dans le stockage de session de l’onglet pour permettre un rechargement ; aucun dossier ni mot de passe n’y est stocké. Les préférences sont dans localStorage. Une expiration pendant une saisie ouvre une fenêtre de reconnexion sans supprimer le formulaire. L’ancienne interface sous `backend/static/` reste disponible avec `FRONTEND_ENABLED=false` et garde son jeton uniquement en mémoire.
+
+Le client React recharge les données après chaque mutation et vérifie les changements toutes les cinq secondes lorsque la page est visible. Les permissions `pending_actions` et choix d’acteurs démo viennent du serveur. La table `onboarding_steps` persiste la checklist du collaborateur avec une clé composée `(user_id, key)` ; chaque changement réel ajoute un événement au journal append-only. Les nouveaux tests navigateur sont dans `tests/react/`.
 
 ## Étape 2 — Suivre une requête métier
 

@@ -337,11 +337,47 @@ class WorkflowTests(unittest.TestCase):
         response = self.client.get('/')
         self.assertEqual(response.status_code, 200)
         self.assertIn('text/html', response.content_type)
-        self.assertIn('id="main"', response.get_data(as_text=True))
+        html = response.get_data(as_text=True)
+        self.assertTrue('id="main"' in html or 'id="root"' in html)
         self.assertIn("frame-ancestors 'none'", response.headers['Content-Security-Policy'])
         for path in ['/static/app.css', '/static/app.js', '/static/i18n.js']:
             with self.client.get(path) as asset_response:
                 self.assertEqual(asset_response.status_code, 200)
+        with self.client.get('/images/flaktgroup-logo.webp') as image:
+            self.assertEqual(image.status_code, 200)
+            self.assertEqual(image.content_type, 'image/webp')
+
+    def test_checklist_persists_is_private_and_audited(self):
+        path = '/api/users/7/checklist'
+        employee = self.headers('employee3@example.com')
+        self.assertEqual(self.client.get(path).status_code, 401)
+        self.assertEqual(self.client.get(path, headers=self.headers('manager.us@example.com')).status_code, 403)
+        self.assertEqual(self.client.patch(path + '/identity', json={'completed': True},
+                                         headers=self.headers('hr@example.com')).status_code, 403)
+        response = self.client.patch(path + '/identity', json={'completed': True}, headers=employee)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json['completed'])
+        response = self.app.test_client().get(path, headers=employee)
+        self.assertTrue(next(step for step in response.json if step['key'] == 'identity')['completed'])
+        self.client.patch(path + '/identity', json={'completed': True}, headers=employee)
+        with self.sessions() as db:
+            logs = list(db.scalars(select(AuditLog).where(AuditLog.action == 'ONBOARDING_STEP_UPDATED')))
+            self.assertEqual(len(logs), 1)
+            self.assertEqual(logs[0].actor_id, 7)
+        self.assertEqual(self.client.patch(path + '/unknown', json={'completed': True}, headers=employee).status_code, 404)
+        self.assertEqual(self.client.patch(path + '/identity', json={'completed': 'true'}, headers=employee).status_code, 400)
+
+    def test_demo_actor_options_and_server_action_permissions(self):
+        self.assertEqual(self.client.get('/api/demo/actors').status_code, 401)
+        choices = self.client.get('/api/demo/actors', headers=self.headers('hr@example.com')).json
+        self.assertEqual(len(choices), 5)
+        self.assertNotIn('password_hash', choices[0])
+        users = self.client.get('/api/users?role=EMPLOYEE', headers=self.headers('it@example.com')).json
+        pending = next(user for user in users if user['status'] == 'PENDING_IT_CHECK')
+        self.assertTrue(pending['pending_actions'][0]['can_execute'])
+        self.app.config['DEMO_MODE'] = False
+        self.assertEqual(self.client.get('/api/demo/actors', headers=self.headers('hr@example.com')).json, [])
+        self.assertFalse(self.client.get('/api/config').json['demo_mode'])
 
     def test_session_extension_requires_auth_and_preserves_revocation(self):
         self.assertEqual(self.client.post('/api/auth/refresh', json={}).status_code, 401)

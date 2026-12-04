@@ -7,8 +7,8 @@ from sqlalchemy import select
 import secrets
 from .auth import authenticated, hash_token, login
 from .errors import DomainError
-from .models import AuditLog, AuthSession, Notification, Role, Status, User, utcnow
-from .schemas import Comment, DemoActor, EmployeeData, HardwareCheck, Login, Offboarding, Pagination, Payload, Rejection
+from .models import AuditLog, AuthSession, Notification, OnboardingStep, Role, Status, User, utcnow
+from .schemas import ChecklistUpdate, Comment, DemoActor, EmployeeData, HardwareCheck, Login, Offboarding, Pagination, Payload, Rejection
 from .workflow_engine import WorkflowEngine
 
 
@@ -75,6 +75,40 @@ def health():
     return {"status": "ok", "mailbox_backend": "local"}
 
 
+@api.get("/config")
+def frontend_config():
+    return {"demo_mode": current_app.config["DEMO_MODE"], "mailbox_backend": "local"}
+
+
+DEMO_EMAILS = {'hr@example.com', 'it@example.com', 'manager.de@example.com',
+               'manager.us@example.com', 'employee3@example.com'}
+
+
+def seeded_demo_user(user):
+    if not user or user.email not in DEMO_EMAILS:
+        return False
+    if g.db.scalar(select(AuditLog.id).where(
+            AuditLog.target_user_id == user.id, AuditLog.action == 'DEMO_USER_CREATED')):
+        return True
+    if user.email != 'employee3@example.com' or user.role != Role.EMPLOYEE:
+        return False
+    hr = g.db.scalar(select(User).where(User.email == 'hr@example.com', User.role == Role.HR))
+    return bool(hr and g.db.scalar(select(AuditLog.id).where(
+        AuditLog.target_user_id == hr.id, AuditLog.action == 'DEMO_USER_CREATED'))
+        and g.db.scalar(select(AuditLog.id).where(AuditLog.target_user_id == user.id,
+            AuditLog.action == 'ONBOARDING_REQUESTED', AuditLog.actor_id == hr.id)))
+
+
+@api.get("/demo/actors")
+@authenticated
+def demo_actors():
+    if not current_app.config['DEMO_MODE'] or not seeded_demo_user(g.actor):
+        return jsonify([])
+    return jsonify([serialize(user) for user in g.db.scalars(
+        select(User).where(User.email.in_(DEMO_EMAILS), User.status == Status.ACTIVE).order_by(User.id)
+    ) if seeded_demo_user(user)])
+
+
 @api.post("/auth/login")
 def login_route():
     data = body(Login)
@@ -114,21 +148,6 @@ def switch_demo_actor():
                'manager.us@example.com', 'employee3@example.com'}
     data = body(DemoActor)
     email = str(data.email).lower()
-    def seeded_demo_user(user):
-        if not user:
-            return False
-        if g.db.scalar(select(AuditLog.id).where(
-                AuditLog.target_user_id == user.id, AuditLog.action == 'DEMO_USER_CREATED')):
-            return True
-        # Compatibility with the original seed, where employee provenance was
-        # recorded through the seeded HR actor rather than a second seed event.
-        if user.email != 'employee3@example.com' or user.role != Role.EMPLOYEE:
-            return False
-        hr = g.db.scalar(select(User).where(User.email == 'hr@example.com', User.role == Role.HR))
-        return bool(hr and g.db.scalar(select(AuditLog.id).where(
-            AuditLog.target_user_id == hr.id, AuditLog.action == 'DEMO_USER_CREATED'))
-            and g.db.scalar(select(AuditLog.id).where(AuditLog.target_user_id == user.id,
-                AuditLog.action == 'ONBOARDING_REQUESTED', AuditLog.actor_id == hr.id)))
     source_is_demo = seeded_demo_user(g.actor)
     target = g.db.scalar(select(User).where(User.email == email))
     target_is_demo = seeded_demo_user(target)
@@ -171,7 +190,8 @@ def users():
             query = query.where(User.manager_id == manager_id)
     except ValueError:
         raise DomainError("Invalid role, status or manager_id filter") from None
-    return jsonify([serialize(u) for u in g.db.scalars(query.order_by(User.id).limit(page.limit).offset(page.offset))])
+    return jsonify([{**serialize(u), "pending_actions": pending_actions(u)}
+                    for u in g.db.scalars(query.order_by(User.id).limit(page.limit).offset(page.offset))])
 
 
 @api.get("/users/<int:user_id>/timeline")
@@ -282,3 +302,37 @@ def read_notification(notif_id):
         raise DomainError("Only the recipient may update this notification", 403, "forbidden")
     notification.is_read = True
     return save(notification)
+
+
+CHECKLIST_KEYS = ('identity', 'credentials', 'access', 'support')
+
+
+@api.get('/users/<int:user_id>/checklist')
+@authenticated
+def checklist(user_id):
+    user = engine().user(user_id)
+    visible(user)
+    completed = {step.key: step.completed for step in g.db.scalars(
+        select(OnboardingStep).where(OnboardingStep.user_id == user_id))}
+    return jsonify([{"key": key, "completed": completed.get(key, False)} for key in CHECKLIST_KEYS])
+
+
+@api.patch('/users/<int:user_id>/checklist/<key>')
+@authenticated
+def update_checklist(user_id, key):
+    user = engine().user(user_id)
+    if g.actor.id != user_id or user.role != Role.EMPLOYEE or user.status != Status.ACTIVE:
+        raise DomainError('Only the active employee may update their checklist', 403, 'forbidden')
+    if key not in CHECKLIST_KEYS:
+        raise DomainError('Checklist step not found', 404, 'not_found')
+    data = body(ChecklistUpdate)
+    step = g.db.get(OnboardingStep, (user_id, key))
+    if step is None:
+        step = OnboardingStep(user_id=user_id, key=key, completed=False)
+        g.db.add(step)
+    if step.completed != data.completed:
+        step.completed = data.completed
+        step.updated_at = utcnow()
+        engine().record(user, g.actor, 'ONBOARDING_STEP_UPDATED', comment=f'{key}: {data.completed}')
+    g.db.commit()
+    return {"key": key, "completed": step.completed}
