@@ -1,0 +1,9 @@
+.git
+.venv
+**/__pycache__
+**/node_modules
+instance
+test-results
+playwright-report
+nuitinfo26-g3-s5
+frontend/dist

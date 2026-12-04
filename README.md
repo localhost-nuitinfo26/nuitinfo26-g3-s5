@@ -19,7 +19,7 @@ npm.cmd run frontend:build
 .\.venv\Scripts\python.exe -m backend.app
 ```
 
-Puis ouvrir `http://127.0.0.1:5000`. Détails : [backend](docs/backend.md) · [interface React](frontend/README.md) · [comptes de démonstration](docs/comptes-demo.md).
+Puis ouvrir `http://127.0.0.1:5000`. Détails : [backend](docs/backend.md) · [interface React](frontend/README.md) · [comptes de démonstration](docs/comptes-demo.md) · [déploiement Render](docs/render-deploy.md).
 
 ## Documentation
 
