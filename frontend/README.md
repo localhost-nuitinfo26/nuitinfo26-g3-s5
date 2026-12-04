@@ -1,6 +1,6 @@
 # Parcours — React, TypeScript et Tailwind
 
-L’interface utilise exclusivement l’API Flask et SQLite/SQLAlchemy : aucun dossier, manager, compteur ou changement de statut simulé côté navigateur. Le logo source est `backend/static/images/flaktgroup-logo.webp`. Lire `../DESIGN.md` avant toute modification UI.
+L’interface utilise exclusivement l’API Flask et SQLite/SQLAlchemy : aucun dossier, manager, compteur ou changement de statut simulé côté navigateur. Le logo fourni est présent dans `frontend/public/images/` et `backend/static/images/`. La photo de l’unité de traitement d’air est une image CC0 de Alf van Beem via Wikimedia Commons ([`HVAC Air Handler Unit, pic2.JPG`](https://commons.wikimedia.org/wiki/File:HVAC_Air_Handler_Unit,_pic2.JPG)), intégrée comme asset local. Lire `../DESIGN.md` avant toute modification UI.
 
 ## Lancer l’application
 
@@ -14,11 +14,11 @@ npm.cmd run frontend:build
 
 Ouvrir `http://127.0.0.1:5000`. Flask sert le build et l’API sur la même origine. Sans build, l’ancienne interface reste disponible ; `FRONTEND_ENABLED=false` la sélectionne explicitement.
 
-Pour développer, garder Flask sur 5000 et lancer `npm.cmd run frontend:dev` dans un second terminal. Vite relaie `/api` et `/images` vers Flask. Aucune configuration CORS permissive n’est nécessaire.
+Pour développer, garder Flask sur 5000 et lancer `npm.cmd run frontend:dev` dans un second terminal. Vite relaie `/api` vers Flask ; le logo est servi depuis `frontend/public/`. Pour utiliser un autre port backend, définir `$env:PARCOURS_API_ORIGIN = 'http://127.0.0.1:5001'` avant de lancer Vite. Aucune configuration CORS permissive n’est nécessaire.
 
 ## Données et sessions
 
-Le mode de démonstration existant crée des comptes persistés lors du premier démarrage d’une base vide. Les identifiants sont dans le fichier privé `instance/demo-credentials.json`, jamais intégrés au frontend. Le sélecteur d’acteur utilise les choix retournés par le serveur et ouvre une vraie session autorisée. Hors démo, il n’apparaît pas. Pour une instance sans données de démonstration, suivre `docs/exploitation.md` (`DEMO_MODE=false`, `SEED_DEMO=false`, nouvelle base et opérateurs provisionnés par CLI).
+Le mode de démonstration existant crée des comptes persistés lors du premier démarrage d’une base vide. Les huit comptes, leurs rôles et la récupération locale du mot de passe partagé sont documentés dans [`docs/comptes-demo.md`](../docs/comptes-demo.md). Les identifiants sont dans le fichier privé `instance/demo-credentials.json`, jamais intégrés au frontend ni au dépôt. Le sélecteur d’acteur utilise les choix retournés par le serveur et ouvre une vraie session autorisée. Hors démo, il n’apparaît pas. Pour une instance sans données de démonstration, suivre `docs/exploitation.md` (`DEMO_MODE=false`, `SEED_DEMO=false`, nouvelle base et opérateurs provisionnés par CLI).
 
 Le jeton et son expiration sont conservés dans le stockage de session de l’onglet pour permettre un rechargement. Aucun dossier ni mot de passe n’y est stocké. Le serveur vérifie le rôle à chaque appel et révoque les sessions au départ effectif. La CSP n’autorise pas les scripts en ligne. Les préférences de lecture et langue sont locales. Une session expirée demande une reconnexion sans supprimer le formulaire ni rejouer automatiquement une mutation.
 

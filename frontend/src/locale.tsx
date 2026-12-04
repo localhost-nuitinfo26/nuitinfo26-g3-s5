@@ -23,6 +23,11 @@ const extra: Record<string, [string, string]> = {
   dismiss: ['Masquer le message', 'Dismiss message'], details: ['Détail du dossier', 'Case details'],
   noManagers: ['Aucun manager actif disponible. Contactez votre administrateur.', 'No active manager is available. Contact your administrator.'],
   incomplete: ['À faire', 'To do'], countryHint: ['Le pays suggère une langue et un fuseau ; vous pouvez les modifier.', 'Country suggests a language and time zone; you can change them.'],
+  ventilationAlt: ['Unité de traitement d’air dans un local technique', 'Air handling unit inside a technical plant room'],
+  lifecycleOverview: ['Étapes gérées par Parcours', 'Stages managed by Parcours'],
+  arrivalStage: ['Arrivée', 'Arrival'],
+  accessStage: ['Accès', 'Access'],
+  departureStage: ['Départ', 'Departure'],
 };
 interface Locale { language: 'fr' | 'en'; setLanguage: (language: 'fr' | 'en') => void; t: (key: string) => string; date: (value: string | null, zone?: string) => string; }
 const Context = createContext<Locale>(null!);

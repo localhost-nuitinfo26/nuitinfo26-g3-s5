@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Bell, Check, ChevronRight, LayoutList, LogOut, Menu, Plus, RefreshCw, Settings2, Users, WifiOff } from 'lucide-react';
+import { ArrowRight, Bell, Check, ChevronRight, LayoutList, LockKeyhole, LogOut, Menu, Plus, RefreshCw, Settings2, Users, WifiOff } from 'lucide-react';
 import { api, allPages, ApiError, readSession, saveSession } from './api';
 import { departureStatuses, needsAction, type Action, type ChecklistStep, type Notification, type Session, type Timeline, type User } from './data';
 import { Brand, Busy, EmptyState, ErrorBanner, Modal, Skeleton } from './components';
@@ -7,6 +7,7 @@ import { LoginForm, WorkflowForm } from './Forms';
 import { Directory } from './Directory';
 import { Details } from './Details';
 import { useLocale } from './locale';
+const airHandlingUnitImage = new URL('./assets/air-handling-unit.jpg', import.meta.url).href;
 
 export default function App() {
   const { language, setLanguage, t, date } = useLocale();
@@ -48,7 +49,25 @@ export default function App() {
     <div className={actor ? 'workspace' : ''}>{actor && <aside className="sidebar">{navigation()}<div className="mt-auto border-t border-border pt-5"><p className="mb-4 text-xs leading-5 text-muted">{t('sidebarNote')}</p><button className="quiet w-full justify-start" onClick={() => setOverlay('logout')}><LogOut size={18} aria-hidden="true"/>{t('logout')}</button></div></aside>}
     <main id="main" tabIndex={-1} className={actor ? 'main-content' : 'login-main'}>
       {offline && <div role="status" className="notice border-warning bg-warning-soft text-warning"><WifiOff size={20} aria-hidden="true"/><p>{t('offline')}</p></div>}
-      {boot ? <Skeleton/> : !actor ? <div className="login-layout"><section><p className="eyebrow">{t('lifecycle')}</p><h1 className="mt-4 text-3xl font-semibold leading-tight sm:text-4xl">{t('loginHeadline')}</h1><p className="mt-5 max-w-lg text-muted">{t('loginIntro')}</p><ol className="mt-8 space-y-5">{['prepare', 'equip', 'support'].map((key, index) => <li key={key} className="flex gap-4"><span className="text-sm font-semibold text-muted">0{index + 1}</span><div><h2 className="font-semibold">{t(key)}</h2><p className="mt-1 text-sm text-muted">{t(`${key}Text`)}</p></div></li>)}</ol></section><section className="panel"><h2 className="mb-2 text-2xl font-semibold">{t('signin')}</h2><p className="mb-6 text-sm text-muted">{t('signinText')}</p>{bootError != null && <ErrorBanner error={bootError} retry={() => window.location.reload()}/>}<LoginForm onLogin={loggedIn}/>{demo && <p className="mt-6 rounded-md bg-background p-4 text-xs text-muted">{t('demoHelp')}</p>}</section></div> : <>
+      {boot ? <Skeleton/> : !actor ? <div className="login-layout">
+        <figure className="login-visual">
+          <img src={airHandlingUnitImage} alt={t('ventilationAlt')} className="login-visual-image" fetchPriority="high"/>
+          <figcaption className="sr-only">Photo by Alf van Beem, Wikimedia Commons, CC0 1.0.</figcaption>
+        </figure>
+        <section className="login-panel" aria-labelledby="login-form-title">
+          <div className="login-panel-heading"><span className="login-icon"><LockKeyhole size={20} aria-hidden="true"/></span><div><p className="eyebrow">{t('workspace')}</p><h1 id="login-form-title" className="mt-1 text-2xl font-semibold">{t('signin')}</h1></div></div>
+          <p className="mb-6 mt-3 text-sm text-muted">{t('signinText')}</p>
+          <ol aria-label={t('lifecycleOverview')} className="login-flow">
+            <li><span aria-hidden="true">01</span>{t('arrivalStage')}</li>
+            <li><span aria-hidden="true">02</span>{t('accessStage')}</li>
+            <li><span aria-hidden="true">03</span>{t('departureStage')}</li>
+          </ol>
+          {bootError != null && <ErrorBanner error={bootError} retry={() => window.location.reload()}/>}
+          <LoginForm onLogin={loggedIn}/>
+          {demo && <p className="mt-6 rounded-md bg-background p-4 text-xs text-muted">{t('demoHelp')}</p>}
+          <p className="login-footnote"><LockKeyhole size={15} aria-hidden="true"/>{t('backendLocal')}</p>
+        </section>
+      </div> : <>
         {message && <div role="status" className="notice border-success bg-success-soft text-success"><Check size={18} aria-hidden="true"/><p className="flex-1">{message}</p><button className="quiet" onClick={() => setMessage('')} aria-label={t('dismiss')}>×</button></div>}
         {error != null && <ErrorBanner error={error} retry={refresh}/>}
         {session && new Date(session.expires_at).getTime() - now < 300000 && !expired && <div className="notice border-warning bg-warning-soft text-warning"><div><p>{t('sessionWarning')}</p><button className="button mt-3" disabled={blocked} onClick={() => void perform(async () => { const result = await api<{expires_at: string}>('/auth/refresh', 'POST', {}); const updated = {...session, ...result}; saveSession(updated); setSession(updated); })}>{t('extend')}</button></div></div>}

@@ -72,7 +72,16 @@
   .directory-table tr:hover td { @apply bg-background/70; }
   .directory-table .button { @apply px-3; }
   .login-main { @apply mx-auto max-w-7xl px-4 py-8 md:px-8 md:py-12; }
-  .login-layout { @apply grid items-center gap-10 md:grid-cols-2 md:gap-16; }
+  .login-layout { @apply grid items-stretch gap-5 lg:grid-cols-[1.05fr_.95fr] lg:gap-8; }
+  .login-visual { @apply relative min-h-[34rem] overflow-hidden rounded-lg bg-nav; }
+  .login-visual-image { @apply absolute inset-0 size-full object-cover; }
+  .login-panel { @apply rounded-lg border border-border bg-surface p-6 sm:p-8 lg:p-10; }
+  .login-panel-heading { @apply flex items-center gap-3; }
+  .login-flow { @apply mb-6 grid grid-cols-3 gap-3 border-y border-border py-3; }
+  .login-flow li { @apply flex min-w-0 items-center gap-2 text-xs font-medium text-muted; }
+  .login-flow li span { @apply flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[10px] font-semibold tabular-nums text-accent; }
+  .login-icon { @apply flex size-10 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent; }
+  .login-footnote { @apply mt-7 flex items-start gap-2 border-t border-border pt-5 text-xs leading-5 text-muted; }
   .dialog { @apply fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-lg border border-border bg-surface p-0 text-ink; }
   .dialog.drawer { @apply ml-auto mr-0 h-dvh max-h-dvh w-full max-w-4xl rounded-none; }
   .dialog-heading { @apply sticky top-0 z-20 flex items-start justify-between gap-4 border-b border-border bg-surface p-5; }
@@ -94,5 +103,6 @@
   .dialog { width: 100%; max-height: 100dvh; height: 100dvh; border-radius: 0; }
   .brand-header .brand-logo { width: 8rem; }
 }
+@media (max-width: 1023px) { .login-visual { min-height: 0; aspect-ratio: 4 / 3; } }
 @media (forced-colors: active) { button, input, select, textarea { border: 1px solid ButtonText; } :focus-visible { outline-color: Highlight; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

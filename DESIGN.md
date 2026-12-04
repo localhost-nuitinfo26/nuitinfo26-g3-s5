@@ -40,9 +40,10 @@ Use the 4px rhythm: 4, 8, 12, 16, 20, 24, 32, 40, 48, 64px. Interactive targets 
 - Inputs: persistent labels, inline validation and described errors. Preserve entered values when requests fail. Country suggests editable timezone/language; never silently change the time entered in the browser's timezone.
 - KPI grid: counts derive from authorized API records. Pending decisions appear in the action queue.
 - Directory: sortable semantic table with sticky headers on desktop; structured cards and full-width open buttons on mobile. No mobile horizontal scrolling.
+- Login: pair a locally bundled, full-bleed air-handling-unit photo with a white sign-in panel; use a 4:3 photo on smaller screens and do not put text over the image. Beneath the introduction, show the three real lifecycle stages as a compact, accessible process line.
 - Overlays: native modal, focus trap, Escape dismissal, return to opener. Full-screen mobile sheets with sticky heading/action bar. Stepper vertical on mobile, horizontal from 768px.
 - States: skeleton, first-use empty, search no-results/reset, request failure/retry, offline with retained data, denied permission, session reauthentication, busy, validation and saved announcements. No production mock toggle.
-- Brand: `/images/flaktgroup-logo.webp` from `backend/static/images/flaktgroup-logo.webp`. Preserve intrinsic 472:236 ratio using object-contain and a white backing. Alt: `FläktGroup IAM Portal Logo`. Use in top bar, mobile menu, activation summary and favicon. Never recolor or distort it.
+- Brand: `/images/flaktgroup-logo.webp` from `frontend/public/images/` and `backend/static/images/`. Preserve intrinsic 472:236 ratio using object-contain and a white backing. Alt: `FläktGroup`. Use in top bar, mobile menu, activation summary and favicon. Never recolor or distort it.
 
 ## Layout
 

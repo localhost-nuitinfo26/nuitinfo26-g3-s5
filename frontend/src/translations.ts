@@ -344,8 +344,8 @@ export const words: Record<string, [string, string]> = {
     "Sign in"
   ],
   "signinText": [
-    "Retrouvez les dossiers et les actions de votre équipe.",
-    "Find your team’s cases and next actions."
+    "Suivez les arrivées, les décisions d’accès et les départs de votre équipe.",
+    "Manage team arrivals, access decisions and departures in one workspace."
   ],
   "email": [
     "Adresse e-mail",
@@ -368,8 +368,8 @@ export const words: Record<string, [string, string]> = {
     "Demo workspace"
   ],
   "demoHelp": [
-    "Utilisez les identifiants remis par votre équipe. Les données et la messagerie de cet espace sont fictives.",
-    "Use the credentials provided by your team. Data and mailbox operations in this workspace are simulated."
+    "Données fictives. Les comptes actifs et la récupération locale du mot de passe sont documentés dans docs/comptes-demo.md.",
+    "Fictional data. Active accounts and local password retrieval are documented in docs/comptes-demo.md."
   ],
   "loginHelp": [
     "Besoin d’aide pour vous connecter ?",
