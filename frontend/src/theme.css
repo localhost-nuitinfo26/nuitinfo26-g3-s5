@@ -94,6 +94,43 @@
   .step.reached .step-number { @apply border-accent bg-accent text-surface; }
   .step[aria-current=step] { @apply font-semibold text-ink; }
   .step small { @apply mt-1 block text-xs font-normal; }
+  .tracker { @apply rounded-lg border border-border bg-surface p-5; }
+  .tracker-head { @apply mb-4 flex flex-wrap items-center justify-between gap-2; }
+  .live-pill { @apply inline-flex items-center gap-2 rounded-full bg-success-soft px-3 py-1 text-xs font-medium text-success; }
+  .live-pill svg { animation: pulse-live 2s ease-in-out infinite; }
+  .track { @apply grid grid-cols-1 gap-0 md:grid-cols-4; counter-reset: none; }
+  .track-item { @apply relative flex items-start gap-3 pb-5 md:flex-col md:items-start md:pb-0 md:pt-0; }
+  .track-item::before { content: ""; @apply absolute left-4 top-9 h-[calc(100%-1.75rem)] w-0.5 bg-border md:left-9 md:top-4 md:h-0.5 md:w-[calc(100%-2.25rem)]; }
+  .track-item:last-child::before { display: none; }
+  .track-item.done::before { @apply bg-accent; }
+  .track-dot { @apply relative z-10 flex size-9 shrink-0 items-center justify-center rounded-full border-2 border-control bg-surface text-muted; }
+  .track-item.done .track-dot { @apply border-accent bg-accent text-surface; }
+  .track-item.current .track-dot { @apply border-info bg-info-soft text-info; box-shadow: 0 0 0 4px var(--color-info-soft); }
+  .track-item.current:nth-child(3) .track-dot { @apply border-warning bg-warning-soft text-warning; box-shadow: 0 0 0 4px var(--color-warning-soft); }
+  .track-item.rejected .track-dot { @apply border-danger bg-danger-soft text-danger; }
+  .track-item.na { opacity: .75; }
+  .track-item.na .track-dot { border-style: dashed; }
+  .track-text { @apply flex flex-col text-sm md:mt-2; }
+  .track-text small { @apply mt-0.5 text-xs text-muted; }
+  .track-item.current .track-text strong, .track-item.rejected .track-text strong { @apply underline decoration-2 underline-offset-4; }
+  .track-hint { @apply mt-5 flex items-start gap-2 rounded-md bg-info-soft p-3 text-sm text-info; }
+  .track-hint.warning { @apply bg-warning-soft text-warning; }
+  .track-hint.danger { @apply bg-danger-soft text-danger; }
+  .all-steps { @apply rounded-md border border-border bg-surface; }
+  .all-steps > summary { @apply flex min-h-11 cursor-pointer items-center px-4 text-sm font-semibold; }
+  .all-steps > .stepper { @apply m-3 mt-0; }
+  .countdown { @apply mt-3 flex items-start gap-3 rounded-md border border-warning bg-warning-soft p-3 text-sm text-warning; }
+  .countdown svg { @apply mt-0.5 shrink-0; }
+  .progress { @apply mt-2 h-2 w-full overflow-hidden rounded-full bg-border; }
+  .progress > span { @apply block h-full rounded-full bg-accent; transition: width 300ms ease; }
+  .kpi { @apply flex items-start justify-between gap-3 transition-colors hover:border-control; }
+  .kpi-icon { @apply flex size-10 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent; }
+  .kpi-icon.warning { @apply bg-warning-soft text-warning; }
+  .kpi-icon.success { @apply bg-success-soft text-success; }
+  .kpi-icon.info { @apply bg-info-soft text-info; }
+  .nav-item { @apply transition-colors; }
+  .button, .quiet, .nav-item { @apply active:translate-y-px; }
+  .brand-header { @apply sticky top-0 z-30; }
 }
 :root.high-contrast { --color-ink: #101510; --color-muted: #263026; --color-border: #657365; --color-control: #475647; --color-accent: #111811; --color-background: #ffffff; }
 :root[data-scale="115"] { font-size: 115%; }
@@ -105,4 +142,5 @@
 }
 @media (max-width: 1023px) { .login-visual { min-height: 0; aspect-ratio: 4 / 3; } }
 @media (forced-colors: active) { button, input, select, textarea { border: 1px solid ButtonText; } :focus-visible { outline-color: Highlight; } }
+@keyframes pulse-live { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

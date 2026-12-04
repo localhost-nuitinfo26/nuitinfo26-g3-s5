@@ -46,7 +46,7 @@ Les comptes opérateurs ne figurent pas comme dossiers collaborateurs. Les emplo
 6. Vérifier l’état « En cours — décision IT en attente » sur la fiche ouverte après enregistrement.
 
 Le champ de date est converti en instant UTC avant l’envoi. Le fuseau du collaborateur ne modifie pas rétroactivement l’heure locale saisie : la distinction est affichée dans le formulaire.
-Le détail actualise périodiquement son état et son historique. L’IT peut accepter, mettre en pause avec motif obligatoire ou refuser avec motif obligatoire ; le demandeur voit la décision et son commentaire dans le journal.
+Le détail affiche en tête le **suivi de la demande** (Envoyée, En cours, En pause, Validée ou Refusée), actualisé toutes les cinq secondes avec l’heure de synchronisation ; les sept étapes détaillées restent disponibles sous « Voir toutes les étapes du parcours ». L’IT peut accepter, mettre en pause avec motif obligatoire ou refuser avec motif obligatoire ; le demandeur voit la décision et son commentaire dans le journal.
 Après activation, le collaborateur actif retrouve dans son dossier le résumé reçu par notification et une liste de premiers pas. L’IT provisionne le mot de passe séparément ; aucune notification ne contient de secret.
 
 ## Étape 5 — Préparer le matériel avec l’IT

@@ -464,8 +464,8 @@ export const words: Record<string, [string, string]> = {
     "Your next actions"
   ],
   "blocked": [
-    "En attente de matériel",
-    "Waiting for equipment"
+    "En pause (matériel)",
+    "Paused (equipment)"
   ],
   "departures": [
     "Départs à accompagner",
@@ -956,8 +956,8 @@ export const words: Record<string, [string, string]> = {
     "IT check needed"
   ],
   "ON_HOLD_HARDWARE": [
-    "Matériel en attente",
-    "Equipment on hold"
+    "En pause — matériel en attente",
+    "Paused — waiting for equipment"
   ],
   "ACCOUNT_PROVISIONED": [
     "À activer",
