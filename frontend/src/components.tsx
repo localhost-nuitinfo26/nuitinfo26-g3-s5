@@ -4,7 +4,7 @@ import { statusLabel, type Status } from './data';
 import { ApiError } from './api';
 import { useLocale } from './locale';
 export function Brand({ compact = false }: { compact?: boolean }) {
-  return <img src="/images/flaktgroup-logo.webp" alt="FläktGroup IAM Portal Logo" width="472" height="236" className={`brand-logo object-contain ${compact ? 'w-32' : 'w-44'}`}/>;
+  return <img src="/images/flaktgroup-logo.webp" alt="FläktGroup" width="472" height="236" className={`brand-logo object-contain ${compact ? 'w-32' : 'w-44'}`}/>;
 }
 export function Badge({ status }: { status: Status }) {
   const { t } = useLocale();
@@ -14,7 +14,9 @@ export function Badge({ status }: { status: Status }) {
 }
 export function ErrorBanner({ error, retry }: { error: unknown; retry?: () => void }) {
   const { t } = useLocale();
-  return <div role="alert" className="notice border-danger bg-danger-soft text-danger"><AlertCircle size={20} aria-hidden="true" className="shrink-0"/><div><p>{t(error instanceof ApiError ? error.code : 'internal_error')}</p>{retry && <button className="button mt-3" onClick={retry}>{t('retry')}</button>}</div></div>;
+  const key = error instanceof ApiError ? error.code : 'internal_error';
+  const message = t(key);
+  return <div role="alert" className="notice border-danger bg-danger-soft text-danger"><AlertCircle size={20} aria-hidden="true" className="shrink-0"/><div><p>{message === key ? t('internal_error') : message}</p>{retry && <button className="button mt-3" onClick={retry}>{t('retry')}</button>}</div></div>;
 }
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return <div className="flex min-h-56 flex-col items-center justify-center px-6 py-10 text-center"><FolderOpen aria-hidden="true" className="mb-4 size-8 text-muted"/><h3 className="text-lg font-semibold">{title}</h3><div className="mt-2 max-w-md text-sm text-muted">{children}</div>{action && <div className="mt-5">{action}</div>}</div>;

@@ -29,7 +29,8 @@ async function confirm(page, acknowledge = false) { const dialog = page.getByRol
 test('real login, brand, responsive cards, keyboard, locale, accessibility and offline recovery', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('link[rel=icon]')).toHaveAttribute('href', '/images/flaktgroup-logo.webp');
-  await expect(page.getByAltText('FläktGroup IAM Portal Logo')).toBeVisible();
+  await expect(page.getByAltText('FläktGroup')).toBeVisible();
+  await expect(page.getByAltText('FläktGroup')).toHaveJSProperty('naturalWidth', 472);
   await page.keyboard.press('Tab'); await expect(page.getByRole('link', { name: 'Aller au contenu principal' })).toBeFocused();
   await page.keyboard.press('Enter'); await expect(page.getByRole('main')).toBeFocused();
   await scan(page, 'login');
@@ -46,7 +47,7 @@ test('real login, brand, responsive cards, keyboard, locale, accessibility and o
     await page.screenshot({ path: `test-results/react-dashboard-${width}.png`, fullPage: true });
   }
   await page.getByRole('button', { name: 'Ouvrir le menu' }).click();
-  await expect(page.getByRole('dialog').getByAltText('FläktGroup IAM Portal Logo')).toBeVisible();
+  await expect(page.getByRole('dialog').getByAltText('FläktGroup')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Ouvrir le menu' })).toBeFocused();
   await page.getByRole('button', { name: 'Affichage', exact: true }).click();
@@ -72,6 +73,17 @@ test('real login, brand, responsive cards, keyboard, locale, accessibility and o
   await expect(page.getByRole('heading', { name: 'Vos dossiers, en mouvement.' })).toBeVisible();
 });
 
+test('unknown API errors stay human-readable and the branded login remains available', async ({ page }) => {
+  await page.route('**/api/config', route => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: { code: 'http_error' } }) }));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Se connecter' })).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('Une erreur est survenue.');
+  await expect(page.getByRole('alert')).not.toContainText('http_error');
+  await expect(page.getByAltText('FläktGroup')).toHaveJSProperty('naturalWidth', 472);
+  await expect(page.getByAltText('Unité de traitement d’air dans un local technique')).toBeVisible();
+  expect(await page.getByAltText('Unité de traitement d’air dans un local technique').evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+});
+
 test('persisted lifecycle: create, CAPEX hold, resolve, activation, scheduled long retention, reminder and dual closure', async ({ page, request }) => {
   await enter(page); const name = 'Lifecycle UI Employee';
   await page.getByRole('button', { name: 'Nouvelle arrivée', exact: true }).click();
@@ -94,7 +106,7 @@ test('persisted lifecycle: create, CAPEX hold, resolve, activation, scheduled lo
   await expect(page.getByText(/CAPEX-\d{4}-/).first()).toBeVisible(); await scan(page, 'hardware-hold');
   await page.getByRole('button', { name: 'Confirmer la réception du matériel', exact: true }).click(); await confirm(page);
   await page.getByRole('button', { name: 'Activer le compte', exact: true }).click(); await confirm(page);
-  await expect(page.getByRole('dialog').getByAltText('FläktGroup IAM Portal Logo')).toBeVisible();
+  await expect(page.getByRole('dialog').getByAltText('FläktGroup')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Récapitulatif', exact: true })).toBeVisible();
   await close(page); await page.reload(); await open(page, name);
   await expect(page.getByRole('dialog').getByText('Actif', { exact: true }).first()).toBeVisible();

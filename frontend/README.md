@@ -1,6 +1,6 @@
 # Parcours — React, TypeScript et Tailwind
 
-L’interface utilise exclusivement l’API Flask et SQLite/SQLAlchemy : aucun dossier, manager, compteur ou changement de statut simulé côté navigateur. Le logo source est `backend/static/images/flaktgroup-logo.webp`. Lire `../DESIGN.md` avant toute modification UI.
+L’interface utilise exclusivement l’API Flask et SQLite/SQLAlchemy : aucun dossier, manager, compteur ou changement de statut simulé côté navigateur. Le logo fourni est présent dans `frontend/public/images/` et `backend/static/images/`. La photo de l’unité de traitement d’air est une image CC0 de Alf van Beem via Wikimedia Commons ([`HVAC Air Handler Unit, pic2.JPG`](https://commons.wikimedia.org/wiki/File:HVAC_Air_Handler_Unit,_pic2.JPG)), intégrée comme asset local. Lire `../DESIGN.md` avant toute modification UI.
 
 ## Lancer l’application
 
@@ -14,7 +14,7 @@ npm.cmd run frontend:build
 
 Ouvrir `http://127.0.0.1:5000`. Flask sert le build et l’API sur la même origine. Sans build, l’ancienne interface reste disponible ; `FRONTEND_ENABLED=false` la sélectionne explicitement.
 
-Pour développer, garder Flask sur 5000 et lancer `npm.cmd run frontend:dev` dans un second terminal. Vite relaie `/api` et `/images` vers Flask. Aucune configuration CORS permissive n’est nécessaire.
+Pour développer, garder Flask sur 5000 et lancer `npm.cmd run frontend:dev` dans un second terminal. Vite relaie `/api` vers Flask ; le logo est servi depuis `frontend/public/`. Pour utiliser un autre port backend, définir `$env:PARCOURS_API_ORIGIN = 'http://127.0.0.1:5001'` avant de lancer Vite. Aucune configuration CORS permissive n’est nécessaire.
 
 ## Données et sessions
 
