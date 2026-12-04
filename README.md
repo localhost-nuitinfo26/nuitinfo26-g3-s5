@@ -11,6 +11,7 @@ Toute la documentation est dans [docs/README.md](docs/README.md).
 
 - [Installer et lancer l’application](docs/backend.md)
 - [Utiliser l’interface et la démonstration jury](docs/interface.md)
+- [Comptes de démonstration et récupération locale du mot de passe](docs/comptes-demo.md)
 - [Accessibilité et résultats des vérifications](docs/accessibilite.md)
 - [MCD](docs/MCD.md), [MLD](docs/MLD.md), [MPD](docs/MPD.md) et [API](docs/API.md)
 [Étude de FläktGroup et du défi](docs/etude-flaktgroup.md) : entreprise, activités, contexte international et sources officielles.

@@ -18,7 +18,7 @@ Pour développer, garder Flask sur 5000 et lancer `npm.cmd run frontend:dev` dan
 
 ## Données et sessions
 
-Le mode de démonstration existant crée des comptes persistés lors du premier démarrage d’une base vide. Les identifiants sont dans le fichier privé `instance/demo-credentials.json`, jamais intégrés au frontend. Le sélecteur d’acteur utilise les choix retournés par le serveur et ouvre une vraie session autorisée. Hors démo, il n’apparaît pas. Pour une instance sans données de démonstration, suivre `docs/exploitation.md` (`DEMO_MODE=false`, `SEED_DEMO=false`, nouvelle base et opérateurs provisionnés par CLI).
+Le mode de démonstration existant crée des comptes persistés lors du premier démarrage d’une base vide. Les huit comptes, leurs rôles et la récupération locale du mot de passe partagé sont documentés dans [`docs/comptes-demo.md`](../docs/comptes-demo.md). Les identifiants sont dans le fichier privé `instance/demo-credentials.json`, jamais intégrés au frontend ni au dépôt. Le sélecteur d’acteur utilise les choix retournés par le serveur et ouvre une vraie session autorisée. Hors démo, il n’apparaît pas. Pour une instance sans données de démonstration, suivre `docs/exploitation.md` (`DEMO_MODE=false`, `SEED_DEMO=false`, nouvelle base et opérateurs provisionnés par CLI).
 
 Le jeton et son expiration sont conservés dans le stockage de session de l’onglet pour permettre un rechargement. Aucun dossier ni mot de passe n’y est stocké. Le serveur vérifie le rôle à chaque appel et révoque les sessions au départ effectif. La CSP n’autorise pas les scripts en ligne. Les préférences de lecture et langue sont locales. Une session expirée demande une reconnexion sans supprimer le formulaire ni rejouer automatiquement une mutation.
 

@@ -77,6 +77,9 @@
   .login-visual-image { @apply absolute inset-0 size-full object-cover; }
   .login-panel { @apply rounded-lg border border-border bg-surface p-6 sm:p-8 lg:p-10; }
   .login-panel-heading { @apply flex items-center gap-3; }
+  .login-flow { @apply mb-6 grid grid-cols-3 gap-3 border-y border-border py-3; }
+  .login-flow li { @apply flex min-w-0 items-center gap-2 text-xs font-medium text-muted; }
+  .login-flow li span { @apply flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[10px] font-semibold tabular-nums text-accent; }
   .login-icon { @apply flex size-10 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent; }
   .login-footnote { @apply mt-7 flex items-start gap-2 border-t border-border pt-5 text-xs leading-5 text-muted; }
   .dialog { @apply fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-lg border border-border bg-surface p-0 text-ink; }

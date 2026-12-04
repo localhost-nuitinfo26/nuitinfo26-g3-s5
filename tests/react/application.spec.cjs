@@ -33,6 +33,17 @@ test('real login, brand, responsive cards, keyboard, locale, accessibility and o
   await expect(page.getByAltText('FläktGroup')).toHaveJSProperty('naturalWidth', 472);
   await page.keyboard.press('Tab'); await expect(page.getByRole('link', { name: 'Aller au contenu principal' })).toBeFocused();
   await page.keyboard.press('Enter'); await expect(page.getByRole('main')).toBeFocused();
+  const lifecycle = page.getByRole('list', { name: 'Étapes gérées par Parcours' });
+  await expect(lifecycle).toContainText('Arrivée');
+  await expect(lifecycle).toContainText('Accès');
+  await expect(lifecycle).toContainText('Départ');
+  await page.getByRole('button', { name: 'Switch to English' }).click();
+  await expect(page.getByRole('list', { name: 'Stages managed by Parcours' })).toContainText('Departure');
+  await page.getByRole('button', { name: 'Passer en français' }).click();
+  await page.setViewportSize({ width: 360, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await expect(lifecycle).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await scan(page, 'login');
   await page.getByLabel('Adresse e-mail', { exact: true }).fill('hr@example.com');
   await page.getByLabel('Mot de passe', { exact: true }).fill(password);

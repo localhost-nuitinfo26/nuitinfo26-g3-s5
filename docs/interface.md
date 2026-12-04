@@ -8,11 +8,11 @@ Parcours est l’interface du moteur IAM. Elle présente le dossier, son respons
 
 1. Suivre [le démarrage](backend.md) depuis la racine du dépôt.
 2. Pour l’interface React, installer ses dépendances et construire le frontend une fois : `npm.cmd --prefix frontend ci`, puis `npm.cmd run frontend:build`. Flask sert alors le build à `http://127.0.0.1:5000` (ou au port configuré). Sans build, l’interface Flask historique reste disponible ; voir le [guide React](../frontend/README.md).
-3. Se connecter avec les identifiants remis par l’IT. Dans une instance démo, l’administrateur retrouve les comptes dans `instance/demo-credentials.json`.
+3. Se connecter avec les identifiants remis par l’IT. Pour la démo locale, consulter [les comptes de démonstration](comptes-demo.md) ; le mot de passe partagé se récupère uniquement depuis le fichier privé `instance/demo-credentials.json`.
 4. Le bouton « Afficher le mot de passe » permet de contrôler sa saisie ; copier-coller et gestionnaires de mots de passe sont acceptés.
 5. Si une erreur apparaît, suivre le lien de son récapitulatif pour revenir au champ concerné.
 
-Les mots de passe ne sont pas affichés automatiquement dans la page. Le rôle découle du compte connecté. En mode démonstration uniquement, un sélecteur permet au jury de passer entre les cinq comptes fictifs autorisés sans se déconnecter. Le serveur émet une session rattachée à l’acteur choisi ; les droits des dossiers restent vérifiés par l’API. Cette route est interdite hors démonstration et aux comptes sans provenance de peuplement démo.
+Les mots de passe ne sont pas affichés automatiquement dans la page. Le rôle découle du compte connecté. En mode démonstration uniquement, un sélecteur permet au jury de passer entre les cinq comptes actifs fictifs autorisés sans se déconnecter. Les huit comptes et leurs scénarios initiaux sont décrits dans le guide dédié. Le serveur émet une session rattachée à l’acteur choisi ; les droits des dossiers restent vérifiés par l’API. Cette route est interdite hors démonstration et aux comptes sans provenance de peuplement démo.
 
 ## Étape 2 — Adapter l’affichage
 

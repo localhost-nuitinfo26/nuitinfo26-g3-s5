@@ -57,6 +57,11 @@ export default function App() {
         <section className="login-panel" aria-labelledby="login-form-title">
           <div className="login-panel-heading"><span className="login-icon"><LockKeyhole size={20} aria-hidden="true"/></span><div><p className="eyebrow">{t('workspace')}</p><h1 id="login-form-title" className="mt-1 text-2xl font-semibold">{t('signin')}</h1></div></div>
           <p className="mb-6 mt-3 text-sm text-muted">{t('signinText')}</p>
+          <ol aria-label={t('lifecycleOverview')} className="login-flow">
+            <li><span aria-hidden="true">01</span>{t('arrivalStage')}</li>
+            <li><span aria-hidden="true">02</span>{t('accessStage')}</li>
+            <li><span aria-hidden="true">03</span>{t('departureStage')}</li>
+          </ol>
           {bootError != null && <ErrorBanner error={bootError} retry={() => window.location.reload()}/>}
           <LoginForm onLogin={loggedIn}/>
           {demo && <p className="mt-6 rounded-md bg-background p-4 text-xs text-muted">{t('demoHelp')}</p>}
